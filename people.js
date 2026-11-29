@@ -125,7 +125,7 @@
       }
       const why = document.createElement('p');
       why.className = 'suggest-reason';
-      why.textContent = t('suggest.r_' + (['follows_you', 'similar', 'active', 'new'].indexOf(person.reason) !== -1 ? person.reason : 'member'));
+      why.textContent = t('suggest.r_' + (['follows_you', 'mutual', 'similar', 'active', 'new'].indexOf(person.reason) !== -1 ? person.reason : 'member'));
       info.append(why);
       card.append(createAvatar(person.nickname, person.avatar_path, true), info);
 
