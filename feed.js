@@ -2,6 +2,27 @@
 const PAGE_SIZE = 10; // 한 번에 불러오는 글 수
 const FOLLOW_LIMIT = 100; // 팔로잉 탭은 최근에 팔로우한 100명까지만 본다(주소가 너무 길어지지 않게)
 
+// 87일차: 관리자가 정한 메인 상단 공지 띠(site_settings). 없으면 아무것도 보이지 않는다
+(async function showSiteNotice() {
+  const note = document.querySelector('.home-note');
+  if (!note) return;
+  try {
+    const { data, error } = await db.from('site_settings').select('key, value');
+    if (error || !data || data.length === 0) return;
+    const map = {};
+    data.forEach(function (row) { map[row.key] = row.value; });
+    const text = getLang() === 'en' ? (map.notice_en || map.notice_ko) : (map.notice_ko || map.notice_en);
+    if (!text) return;
+    const box = document.createElement('p');
+    box.className = 'site-notice';
+    box.setAttribute('role', 'status');
+    const label = document.createElement('strong');
+    label.textContent = t('notice.label');
+    box.append(label, ' ' + text);
+    note.before(box);
+  } catch (e) {}
+})();
+
 // 주소의 cat 값("food,travel")을 목록에 있는 카테고리만 남긴 배열로
 function parseCats(raw) {
   const out = [];

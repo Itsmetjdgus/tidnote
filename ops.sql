@@ -245,3 +245,33 @@ select pr.nickname as 닉네임, count(*) as 번역수, sum(l.chars) as 글자�
  group by pr.nickname
  order by 글자수 desc
  limit 10;
+
+-- @@21 관리자 등록(87일차, 처음 한 번): 'YOUR_EMAIL' 자리에 내 로그인 이메일을 넣고 실행. 저장소에는 이메일을 적지 말 것
+--      기본값은 2단계 인증(OTP) 필수. 관리자 화면(admin.html)에 처음 들어가면 인증 앱 연결 QR 코드가 나온다
+insert into admins (user_id)
+select id from auth.users where email = 'YOUR_EMAIL'
+on conflict (user_id) do nothing;
+
+-- @@21b 관리자 목록 확인(읽기 전용): 내 닉네임 한 줄, require_mfa = true 이면 OTP 필수
+select pr.nickname, a.require_mfa, a.created_at
+  from admins a join profiles pr on pr.id = a.user_id;
+
+-- @@22 휴대폰을 쓸 수 없어 OTP 없이 관리자 기능을 써야 할 때(보안이 약해짐, 끝나면 @@22b 로 되돌릴 것)
+update admins set require_mfa = false where user_id = (select id from auth.users where email = 'YOUR_EMAIL');
+
+-- @@22b OTP 필수로 되돌리기
+update admins set require_mfa = true where user_id = (select id from auth.users where email = 'YOUR_EMAIL');
+
+-- @@22c 휴대폰을 잃어버려 OTP 를 못 할 때: 인증 앱 연결을 지움 → 관리자 화면에 다시 들어가면 새 QR 코드로 다시 연결
+delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'YOUR_EMAIL');
+
+-- @@23 관리자 해제
+delete from admins where user_id = (select id from auth.users where email = 'YOUR_EMAIL');
+
+-- @@24 관리자 활동 기록 최근 50건(읽기 전용). 관리자 화면 '활동 기록' 탭과 같음
+select l.created_at, ap.nickname as 관리자, l.action as 한일, l.target_type as 대상, l.target_id as 번호, tp.nickname as 대상_닉네임, l.detail
+  from admin_log l
+  left join profiles ap on ap.id = l.admin_id
+  left join profiles tp on tp.id = l.target_user
+ order by l.id desc
+ limit 50;

@@ -90,6 +90,20 @@ Pushing to `main` publishes the site on GitHub Pages within a minute or two. The
 
 ## Operating the beta
 
+### Admin page (`admin.html`)
+
+Admins are added only with SQL (`ops.sql` block 21); there is no way to become an admin from the site. By default the admin page opens only after two-step verification with an authenticator app (block 22 explains how to turn this off temporarily).
+
+- New reports and feedback arrive in the admin's notifications.
+- Overview: open reports, unread feedback, members, suspensions, translation use, photo storage, and the last 7 days.
+- Reports: grouped by target, with reporter and owner history. Admins can open only reported (or already moderated) content, and every view and action is logged.
+- Actions: hide a post for review, remove a post or comment (hidden for 90 days, then deleted), restore, remove a single photo, reset a profile, warn, suspend for 7 or 30 days or permanently, lift a suspension, and send crisis support information. Closing a report notifies the reporter of the result.
+- Members, feedback inbox, announcements to all members, the home page notice bar, and the activity log.
+
+Every admin check happens in the database (`admin_*` functions in `schema.sql`, day 87), so changing `admin.js` does not give anyone admin rights.
+
+### SQL runbook
+
 `ops.sql` is a runbook for the Supabase SQL Editor. Select one block and run only that block.
 
 - Daily: open reports (block 1) and new feedback (block 12)
