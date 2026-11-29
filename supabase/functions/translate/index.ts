@@ -47,17 +47,29 @@ function split(content: string): Piece[] {
   });
 }
 
+// 무료 키(끝이 :fx)는 api-free, 유료 키는 api 주소. 요금제가 바뀌어 짐작이 틀리면(403) 다른 주소로 한 번 더 시도하고, 맞은 주소를 기억한다
+let deeplHost = '';
+
 async function deepl(texts: string[], target: string, key: string) {
   // DEEPL_API_URL 은 시험용(가짜 DeepL 서버). 실제 배포에서는 넣지 않는다
-  const host = Deno.env.get('DEEPL_API_URL') || (key.endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com');
+  const guess = key.endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com';
+  const other = guess === 'https://api.deepl.com' ? 'https://api-free.deepl.com' : 'https://api.deepl.com';
   const out: string[] = [];
   let detected = '';
   for (let i = 0; i < texts.length; i += 50) {
-    const res = await fetch(host + '/v2/translate', {
+    const send = (host: string) => fetch(host + '/v2/translate', {
       method: 'POST',
       headers: { Authorization: 'DeepL-Auth-Key ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: texts.slice(i, i + 50), target_lang: target, preserve_formatting: true }),
     });
+    const host = Deno.env.get('DEEPL_API_URL') || deeplHost || guess;
+    let res = await send(host);
+    if (res.status === 403 && !Deno.env.get('DEEPL_API_URL') && !deeplHost) {
+      res = await send(other);
+      if (res.ok) deeplHost = other;
+    } else if (res.ok && !deeplHost) {
+      deeplHost = host;
+    }
     if (res.status === 456) throw new Error('quota');
     if (!res.ok) throw new Error('deepl_' + res.status);
     const data = await res.json();
