@@ -2246,3 +2246,21 @@ header h1 .app-back {
 @media (max-width: 600px) {
   .translate-btn { min-height: 40px; }
 }
+
+/* 82일차: 사람 찾기 - 회원님을 위한 추천 */
+.suggest-title { margin: 8px 0 4px; font-size: 17px; }
+.suggest-row { background: #fff; border-radius: 8px; padding-right: 12px; }
+.suggest-row .person-card { background: transparent; }
+.suggest-row .person-card:hover { background: transparent; }
+.suggest-row .person-card:hover .person-name { text-decoration: underline; }
+.suggest-info { min-width: 0; }
+.suggest-info .person-bio {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.suggest-reason { margin: 2px 0 0; font-size: 13px; color: var(--text-gray); }
+.suggest-row .follow-btn { min-height: 40px; padding: 6px 14px; font-size: 14px; white-space: nowrap; }
+
+/* 83일차: 설정에서 들어온 도움말·약관 등 페이지 위의 "‹ 정보" */
+.page-settings-back { display: inline-flex; margin: 0 0 8px; }
