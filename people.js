@@ -17,7 +17,7 @@
   }
 
   if (!rawQuery.trim()) {
-    note(t('people.prompt'));
+    await renderSuggestions();
     return;
   }
   if (keyword.length < 2) {
@@ -86,4 +86,88 @@
   });
 
   if (visible.length > MAX_SHOWN) note(t('people.more_hint'));
+
+  // ---- 82일차: 검색어가 없을 때 "회원님을 위한 추천" (최대 30명) ----
+  async function renderSuggestions() {
+    const { data: sessionData } = await db.auth.getSession();
+    const session = sessionData.session;
+
+    const heading = document.createElement('h3');
+    heading.className = 'suggest-title';
+    heading.textContent = t('suggest.title');
+    list.append(heading);
+
+    const { data, error } = await db.rpc('get_suggested_people', { p_limit: 30 });
+    if (error || !data || data.length === 0) {
+      if (error) console.error(error);
+      note(t('people.prompt')); // 추천을 못 받으면 예전 안내 문구
+      return;
+    }
+
+    data.forEach(function (person) {
+      const row = document.createElement('div');
+      row.className = 'person-row suggest-row';
+
+      const card = document.createElement('a');
+      card.className = 'person-card';
+      card.href = 'author.html?id=' + encodeURIComponent(person.id);
+      const info = document.createElement('div');
+      info.className = 'suggest-info';
+      const name = document.createElement('p');
+      name.className = 'person-name';
+      name.textContent = person.nickname;
+      info.append(name);
+      if (person.bio) {
+        const bio = document.createElement('p');
+        bio.className = 'person-bio';
+        bio.textContent = person.bio;
+        info.append(bio);
+      }
+      const why = document.createElement('p');
+      why.className = 'suggest-reason';
+      why.textContent = t('suggest.r_' + (['follows_you', 'similar', 'active', 'new'].indexOf(person.reason) !== -1 ? person.reason : 'member'));
+      info.append(why);
+      card.append(createAvatar(person.nickname, person.avatar_path, true), info);
+
+      const actions = document.createElement('div');
+      actions.className = 'person-actions';
+      actions.append(followButton(person, session));
+      row.append(card, actions);
+      list.append(row);
+    });
+  }
+
+  // 팔로우 단추: 누르면 팔로우(비공개 계정이면 요청), 다시 누르면 취소. 로그아웃이면 로그인 창
+  function followButton(person, session) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'follow-btn';
+    let state = 'none'; // none | following | requested
+    function paint() {
+      btn.textContent = t(state === 'none' ? (person.reason === 'follows_you' ? 'suggest.follow_back' : 'suggest.follow') : state === 'requested' ? 'conn.requested' : 'suggest.following');
+      btn.classList.toggle('secondary', state !== 'none');
+      btn.setAttribute('aria-pressed', state === 'none' ? 'false' : 'true');
+      btn.setAttribute('aria-label', btn.textContent + ': ' + person.nickname);
+    }
+    paint();
+    btn.addEventListener('click', async function () {
+      if (!session) {
+        if (typeof openLogin === 'function') openLogin();
+        return;
+      }
+      btn.disabled = true;
+      if (state === 'none') {
+        const { data, error } = await db.from('follows').insert({ following_id: person.id }).select('status').maybeSingle();
+        if (!error) state = data && data.status === 'pending' ? 'requested' : 'following';
+        else alert(t('suggest.failed'));
+      } else {
+        const { error } = await db.from('follows').delete().eq('follower_id', session.user.id).eq('following_id', person.id);
+        if (!error) state = 'none';
+        else alert(t('suggest.failed'));
+      }
+      btn.disabled = false;
+      paint();
+    });
+    return btn;
+  }
 })();
