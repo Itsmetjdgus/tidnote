@@ -1696,9 +1696,9 @@ notify pgrst, 'reload schema';
 
 -- 82일차 (2026-11-29): 사람 찾기 "회원님을 위한 추천" (최대 30명, 머신러닝 없음)
 -- 실행 순서: 이 블록 실행 → 확인 SQL → 코드 병합(푸시)
--- 추천 이유: follows_you(나를 팔로우, 맞팔 추천) > similar(최근 30일 내 카테고리와 같은 글) > active(최근 30일 글 많이 씀) > new(2주 안에 가입) > member
+-- 추천 이유: follows_you(나를 팔로우, 맞팔 추천) > mutual(내가 팔로우하는 사람 2명 이상이 팔로우, 84일차) > similar(최근 30일 내 카테고리와 같은 글) > active(최근 30일 글 많이 씀) > new(2주 안에 가입) > member
 -- 빼는 사람: 나, 이미 팔로우·요청한 사람, 차단 관계. 비공개 계정의 글 활동은 점수에 쓰지 않는다(can_view_author).
--- 팔로잉 목록을 드러낼 수 있는 "친구의 친구" 추천은 하지 않는다.
+-- 친구의 친구(mutual): 누가 팔로우하는지 이름은 돌려주지 않고, 겹치는 사람이 2명 이상일 때만 쓴다(한 명을 짐작하지 못하게).
 create or replace function public.get_suggested_people(p_limit integer default 30)
 returns table (id uuid, nickname text, avatar_path text, bio text, is_private boolean, reason text)
 language sql
@@ -1725,6 +1725,16 @@ as $$
     from public.follows f
     where f.following_id = (select uid from me) and f.status = 'accepted'
   ),
+  mutual as (
+    select f2.following_id as id,
+           800 + least(count(distinct f1.following_id), 20)::integer * 10 as score,
+           'mutual' as reason
+    from public.follows f1
+    join public.follows f2 on f2.follower_id = f1.following_id and f2.status = 'accepted'
+    where f1.follower_id = (select uid from me) and f1.status = 'accepted'
+    group by f2.following_id
+    having count(distinct f1.following_id) >= 2
+  ),
   active as (
     select p.author_id as id,
            case when bool_or(p.categories && (select cats from my_cats)) then 500 else 300 end + least(count(*), 50)::integer * 5 as score,
@@ -1744,6 +1754,7 @@ as $$
   ),
   cand as (
     select * from follows_you
+    union all select * from mutual
     union all select * from active
     union all select * from newbies
     union all select * from everyone
