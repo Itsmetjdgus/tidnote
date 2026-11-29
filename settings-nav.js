@@ -100,7 +100,8 @@ function onSettingItemShown(item, fn) {
       const li = document.createElement('li');
       const a = document.createElement('a');
       a.className = 'settings-row' + (entry.danger ? ' danger-row' : '');
-      a.href = entry.href || 'settings.html?tab=' + name + '&item=' + entry.item;
+      // 83일차: 다른 페이지(도움말·약관 등)로 갈 때 ?from=settings 를 붙여, 그 페이지 위에 "‹ 정보" 뒤로 가기를 띄운다
+      a.href = entry.href ? entry.href + '?from=settings&tab=' + name : 'settings.html?tab=' + name + '&item=' + entry.item;
       const label = document.createElement('span');
       label.className = 'settings-row-label';
       label.textContent = t(entry.title);

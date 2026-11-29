@@ -2261,3 +2261,6 @@ header h1 .app-back {
 }
 .suggest-reason { margin: 2px 0 0; font-size: 13px; color: var(--text-gray); }
 .suggest-row .follow-btn { min-height: 40px; padding: 6px 14px; font-size: 14px; white-space: nowrap; }
+
+/* 83일차: 설정에서 들어온 도움말·약관 등 페이지 위의 "‹ 정보" */
+.page-settings-back { display: inline-flex; margin: 0 0 8px; }

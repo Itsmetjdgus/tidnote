@@ -472,7 +472,31 @@ function renderBrand() {
 renderBrand();
 renderSearch();
 renderAppBack();
+renderSettingsBack();
 registerServiceWorker();
+
+// ---------- 83일차: 설정 > 정보에서 들어온 페이지(도움말·신고·약관·방침)에 "‹ 정보" 뒤로 가기 ----------
+function renderSettingsBack() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('from') !== 'settings') return;
+  const main = document.querySelector('main');
+  if (!main || main.querySelector('.settings-back')) return;
+  const tabs = { about: 'settings.menu_about', account: 'settings.menu_account', privacy: 'settings.menu_privacy', activity: 'activity.menu', security: 'settings.menu_security' };
+  // 이 페이지들은 번역 파일(i18n.js)을 불러오지 않으므로 이름을 직접 둔다(사이트 언어 규칙과 같게)
+  const names = {
+    ko: { about: '정보', account: '계정', privacy: '개인정보 보호', activity: '내 활동', security: '보안' },
+    en: { about: 'About', account: 'Account', privacy: 'Privacy', activity: 'Your activity', security: 'Security' },
+  };
+  let lang = '';
+  try { lang = localStorage.getItem('tidnote_lang') || ''; } catch (e) {}
+  if (lang !== 'ko' && lang !== 'en') lang = (navigator.language || 'en').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en';
+  const tab = tabs[params.get('tab')] ? params.get('tab') : 'about';
+  const a = document.createElement('a');
+  a.className = 'settings-back page-settings-back';
+  a.href = 'settings.html?tab=' + tab;
+  a.textContent = '‹ ' + (typeof t === 'function' ? t(tabs[tab]) : names[lang][tab]);
+  main.prepend(a);
+}
 
 // ---------- 76일차: 홈 화면에 설치한 앱(PWA)으로 열었을 때 ----------
 // 앱처럼 열면 주소창과 뒤로 단추가 없으므로, 메인이 아닌 화면에서는 로고 앞에 "‹" 뒤로 단추를 둔다.
