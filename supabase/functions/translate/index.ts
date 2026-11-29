@@ -3,13 +3,17 @@
 // - DeepL 키는 서버 비밀값(DEEPL_API_KEY)에만 있다. 화면 코드·저장소에는 절대 넣지 않는다.
 // - 글 읽기는 "요청한 사람의 로그인"으로 한다 → 비공개 계정·차단 규칙(RLS)이 그대로 적용된다.
 // - 같은 글·같은 언어는 한 번만 번역해 post_translations 에 저장하고 다시 쓴다(글이 바뀌면 다시 번역).
-// - 한 사람이 하루에 새로 번역할 수 있는 횟수를 제한해 무료 한도(월 50만 자)를 지킨다.
+// - DeepL 무료 크레딧(100만 자, 한 번만 주어짐, 매달 다시 채워지지 않음)을 지키려고 하루 한도를 둔다(86일차):
+//   한 사람: 하루 새 번역 30개 + 5,000자 / 사이트 전체: 하루 20,000자(TRANSLATE_DAILY_CHARS 비밀값으로 바꿀 수 있음)
+//   저장된 번역을 다시 보는 것은 한도에 세지 않는다.
 // 배포: supabase functions deploy translate --no-verify-jwt   (로그인 확인은 아래에서 직접 한다)
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const DAILY_LIMIT = 30; // 한 사람이 하루에 새로 번역할 수 있는 글 수(저장된 번역을 다시 보는 것은 세지 않음)
 const MAX_CHARS = 6000; // 글 하나에서 번역할 최대 글자 수
+const USER_DAILY_CHARS = 5000; // 86일차: 한 사람이 하루에 새로 번역할 수 있는 글자 수
+const DEFAULT_SITE_DAILY_CHARS = 20000; // 86일차: 사이트 전체 하루 한도(100만 자면 매일 다 써도 50일)
 const TARGETS = new Set([
   'AR', 'BG', 'CS', 'DA', 'DE', 'EL', 'EN-GB', 'EN-US', 'ES', 'ET', 'FI', 'FR', 'HU', 'ID', 'IT', 'JA', 'KO',
   'LT', 'LV', 'NB', 'NL', 'PL', 'PT-BR', 'PT-PT', 'RO', 'RU', 'SK', 'SL', 'SV', 'TR', 'UK', 'ZH-HANS',
@@ -128,14 +132,25 @@ Deno.serve(async (req) => {
     return reply({ title: cached.title, content: cached.content, detected: cached.detected, cached: true });
   }
 
-  // 하루 사용 횟수
+  // 하루 사용량(최근 24시간): 그 사람의 횟수·글자 수, 사이트 전체 글자 수
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-  const { count } = await admin
+  const { data: recent, error: logError } = await admin
     .from('translation_log')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .gte('created_at', since);
-  if ((count || 0) >= DAILY_LIMIT) return reply({ error: 'too_many' }, 429);
+    .select('user_id, chars')
+    .gte('created_at', since)
+    .limit(10000);
+  if (logError) return reply({ error: 'translate_failed' }, 502);
+  let userCount = 0;
+  let userChars = 0;
+  let siteChars = 0;
+  for (const r of recent || []) {
+    siteChars += r.chars;
+    if (r.user_id === user.id) {
+      userCount++;
+      userChars += r.chars;
+    }
+  }
+  if (userCount >= DAILY_LIMIT || userChars >= USER_DAILY_CHARS) return reply({ error: 'too_many' }, 429);
 
   // 번역할 조각 만들기(제목 + 본문 줄들), 길면 앞부분까지만
   const pieces = split(post.content);
@@ -149,6 +164,10 @@ Deno.serve(async (req) => {
       chars += p.text.length;
     }
   });
+
+  // 86일차: 사이트 전체 하루 한도. 넘으면 "오늘 횟수를 다 썼어요"(내일 다시)와 같은 안내
+  const siteLimit = Number(Deno.env.get('TRANSLATE_DAILY_CHARS')) || DEFAULT_SITE_DAILY_CHARS;
+  if (siteChars + chars > siteLimit) return reply({ error: 'too_many' }, 429);
 
   let result;
   try {
