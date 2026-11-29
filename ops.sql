@@ -226,3 +226,22 @@ select p.proname as 함수,
   join pg_namespace n on n.oid = p.pronamespace
  where n.nspname = 'public'
  order by anon_실행 desc, p.proname;
+
+-- @@19 번역(DeepL) 사용량(읽기 전용): 최근 30일 동안 새로 번역한 글 수와 글자 수, 저장된 번역 수
+--      Developer 요금제는 "처음 한 번 100만 자"이고 매달 다시 채워지지 않는다. 정확한 남은 한도는 DeepL 대시보드(Account → Usage)에서 확인.
+--      아래 합계가 빠르게 늘면 하루 제한(서버 함수의 DAILY_LIMIT, 지금 30)을 낮추는 것을 생각하세요.
+select count(*) as 최근30일_번역수,
+       coalesce(sum(chars), 0) as 최근30일_글자수,
+       count(distinct user_id) as 번역한_사람수,
+       (select count(*) from post_translations) as 저장된_번역수
+  from translation_log
+ where created_at > now() - interval '30 days';
+
+-- @@20 번역을 많이 쓴 사람 10명(최근 7일, 읽기 전용). 자동 프로그램이나 악용이 의심될 때
+select pr.nickname as 닉네임, count(*) as 번역수, sum(l.chars) as 글자수
+  from translation_log l
+  left join profiles pr on pr.id = l.user_id
+ where l.created_at > now() - interval '7 days'
+ group by pr.nickname
+ order by 글자수 desc
+ limit 10;

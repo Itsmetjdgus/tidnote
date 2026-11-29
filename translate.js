@@ -1,9 +1,14 @@
 // 79일차: 인스타그램식 "번역 보기". 누르면 그 자리에서 번역문으로 바뀌고, "원문 보기"로 되돌린다.
-// 번역할 언어 = 기기(브라우저)의 기본 언어. 화면 언어(한국어/English)와는 따로다.
+// 번역할 언어 = Tidnote 설정에서 고른 언어, 고른 적이 없으면 기기(브라우저)의 기본 언어.
 // 실제 번역은 서버 함수(supabase/functions/translate)가 DeepL로 한다. 키는 서버에만 있다.
 
-// 기기 언어 → DeepL 번역 언어 코드
+// 번역할 언어 → DeepL 번역 언어 코드
+// 81일차: Tidnote 설정 > 언어에서 직접 고른 적이 있으면 그 언어(한국어/English), 없으면 기기 언어
 function deviceTranslateTarget() {
+  let chosen = null;
+  try { chosen = localStorage.getItem('tidnote_lang'); } catch (e) {}
+  if (chosen === 'ko') return 'KO';
+  if (chosen === 'en') return 'EN-US';
   const raw = String((navigator.languages && navigator.languages[0]) || navigator.language || 'en').toLowerCase();
   const base = raw.split('-')[0];
   const special = {
