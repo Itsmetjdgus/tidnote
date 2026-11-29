@@ -1,11 +1,14 @@
 // 지금 시행 중인 약관 버전. terms.html / privacy.html 시행일, DB 함수 current_terms_version() 과 같아야 한다.
 const TERMS_VERSION = '2027-01-01';
 
+// 85일차: 배포 버전 번호. 나중에 불러오는 스크립트 주소에도 붙여, 옛 파일이 섞이지 않게 한다(node bump-version.js 로 올림)
+const ASSET_VERSION = '85';
+
 // 필요할 때만 스크립트를 불러온다
 function loadScript(src) {
   return new Promise(function (resolve, reject) {
     const s = document.createElement('script');
-    s.src = src;
+    s.src = src + (src.indexOf('?') === -1 ? '?v=' + ASSET_VERSION : '');
     s.onload = resolve;
     s.onerror = reject;
     document.head.append(s);

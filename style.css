@@ -2264,3 +2264,16 @@ header h1 .app-back {
 
 /* 83일차: 설정에서 들어온 도움말·약관 등 페이지 위의 "‹ 정보" */
 .page-settings-back { display: inline-flex; margin: 0 0 8px; }
+
+/* 85일차: 추천 줄 - 글자가 길어도 단추가 닉네임·이유를 가리지 않게 */
+.suggest-row { display: flex; align-items: center; gap: 8px; }
+.suggest-row .person-card { flex: 1 1 auto; min-width: 0; padding-right: 0; }
+.suggest-row .person-actions { flex: 0 0 auto; }
+.suggest-info { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.suggest-info .person-name,
+.suggest-info .suggest-reason {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.suggest-row .follow-btn { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }

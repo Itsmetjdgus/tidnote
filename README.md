@@ -69,6 +69,12 @@ for f in *.js; do node --check "$f"; done
 
 ## Deploy
 
+Before pushing a change, bump the asset version so browsers load the new files instead of cached ones (otherwise new code can run with an old `i18n.js` and show raw text keys):
+
+```bash
+node bump-version.js
+```
+
 Pushing to `main` publishes the site on GitHub Pages within a minute or two. There is no staging site, so:
 
 1. Work on a branch and open a pull request.
