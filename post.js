@@ -10,8 +10,8 @@
 
   // 78일차: lang 열이 아직 없으면(SQL 실행 전) 빼고 다시 읽는다
   const COLS = 'id, title, content, author_id, created_at, image_path, images, category, categories, tags, comments(count), profiles!posts_author_profile_fkey(nickname, avatar_path)';
-  let { data: post, error } = await db.from('posts').select(COLS + ', lang').eq('id', id).maybeSingle();
-  if (error && /lang/.test(error.message || '')) {
+  let { data: post, error } = await db.from('posts').select(COLS + ', lang, mod_state').eq('id', id).maybeSingle();
+  if (error && /lang|mod_state/.test(error.message || '')) {
     ({ data: post, error } = await db.from('posts').select(COLS).eq('id', id).maybeSingle());
   }
 
@@ -24,6 +24,15 @@
 
   const { data: sessionData } = await db.auth.getSession();
   const session = sessionData.session;
+
+  // 87일차: 운영자가 검토 중으로 숨긴 글(글쓴이 본인에게만 보임)
+  if (post.mod_state === 'review') {
+    const review = document.createElement('p');
+    review.className = 'state-message mod-review-note';
+    review.setAttribute('role', 'status');
+    review.textContent = t('mod.review_note');
+    box.before(review);
+  }
 
   const article = document.createElement('article');
   article.className = 'post';

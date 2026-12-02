@@ -1777,3 +1777,1114 @@ revoke all on function public.get_suggested_people(integer) from public;
 grant execute on function public.get_suggested_people(integer) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- 87일차 (2026-11-29): 관리자 기능(신고 알림·관리자 화면·즉시 조치·정지·공지·현황판·활동 기록·2단계 인증)
+-- 실행 순서: 이 블록 전체 실행 → 확인 SQL → ops.sql 블록 21(내 계정을 관리자로 등록) → 코드 병합(푸시)
+-- 원칙
+--  · 관리자는 SQL로만 지정한다(화면·API로는 누구도 관리자를 만들 수 없음). 기본값: 2단계 인증(OTP)을 통과한 로그인에서만 관리자 기능이 열린다.
+--  · 관리자는 "신고된 것(또는 이미 조치한 것)"만 원문을 볼 수 있다. 신고되지 않은 비공개 글은 화면으로 열람하지 않는다.
+--  · 관리자가 보거나 조치한 일은 모두 admin_log 에 남는다(사이트에서 지우거나 고칠 수 없음, 90일 보관).
+--  · 글·댓글 "삭제"는 바로 지우지 않고 모두에게 숨긴 뒤 90일 동안 보관한다(되돌리기 가능). 90일이 지나면 관리자 화면을 열 때 영구 삭제된다.
+--  · 정지는 로그인은 되지만 글·댓글·좋아요·팔로우·프로필 수정을 못 하고, 그 사람의 글·댓글은 남에게 보이지 않는다(사유·기간이 본인에게 보임).
+
+-- 1) 관리자 표와 확인 함수
+create table if not exists admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  require_mfa boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table admins enable row level security;
+revoke all on admins from anon, authenticated;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.admins a
+    where a.user_id = auth.uid()
+      and (not a.require_mfa or coalesce(auth.jwt() ->> 'aal', '') = 'aal2')
+  );
+$$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to anon, authenticated;
+
+create or replace function public.assert_admin()
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Not admin' using errcode = '42501';
+  end if;
+end;
+$$;
+revoke all on function public.assert_admin() from public, anon, authenticated;
+
+-- 2) 관리자 활동 기록(본 것·한 것). 대상 계정이 삭제되면 그 사람에 관한 기록도 함께 삭제(개인정보처리방침)
+create table if not exists admin_log (
+  id bigint generated always as identity primary key,
+  admin_id uuid references auth.users(id) on delete set null,
+  action text not null,
+  target_type text,
+  target_id bigint,
+  target_user uuid references profiles(id) on delete cascade,
+  detail jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_log_created_idx on admin_log (created_at desc);
+create index if not exists admin_log_target_user_idx on admin_log (target_user, created_at desc);
+alter table admin_log enable row level security;
+revoke all on admin_log from anon, authenticated;
+
+create or replace function public.admin_write_log(p_action text, p_type text, p_id bigint, p_user uuid, p_detail jsonb)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.admin_log (admin_id, action, target_type, target_id, target_user, detail)
+  values (auth.uid(), p_action, p_type, p_id,
+          (select pr.id from public.profiles pr where pr.id = p_user), p_detail);
+$$;
+revoke all on function public.admin_write_log(text, text, bigint, uuid, jsonb) from public, anon, authenticated;
+
+-- 3) 정지: 기간(영구는 null)과 사유. 예전 방식(ops.sql 7a의 banned_until)도 정지로 본다
+create table if not exists suspensions (
+  user_id uuid primary key references profiles(id) on delete cascade,
+  until timestamptz,
+  reason text not null check (char_length(reason) between 1 and 300),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table suspensions enable row level security;
+revoke all on suspensions from anon, authenticated;
+
+create or replace function public.is_suspended(p_user uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(p_user is not null and (
+    exists (select 1 from public.suspensions s where s.user_id = p_user and (s.until is null or s.until > now()))
+    or exists (select 1 from auth.users u where u.id = p_user and u.banned_until > now())
+  ), false);
+$$;
+revoke all on function public.is_suspended(uuid) from public;
+grant execute on function public.is_suspended(uuid) to anon, authenticated;
+
+-- 로그인한 사람 자신의 상태(정지 안내 띠, 관리자 메뉴 표시용). 다른 사람의 정보는 돌려주지 않는다
+create or replace function public.my_account_flags()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'admin', exists (select 1 from public.admins a where a.user_id = auth.uid()),
+    'admin_ready', public.is_admin(),
+    'suspended', public.is_suspended(auth.uid()),
+    'until', (select s.until from public.suspensions s where s.user_id = auth.uid() and (s.until is null or s.until > now())),
+    'reason', (select s.reason from public.suspensions s where s.user_id = auth.uid() and (s.until is null or s.until > now()))
+  )
+  where auth.uid() is not null;
+$$;
+revoke all on function public.my_account_flags() from public, anon;
+grant execute on function public.my_account_flags() to authenticated;
+
+-- 4) 글·댓글의 운영 상태: review(검토 중 숨김, 글쓴이에게만 보임) / removed(삭제됨, 아무에게도 안 보임, 90일 보관)
+alter table posts add column if not exists mod_state text check (mod_state in ('review', 'removed'));
+alter table posts add column if not exists mod_at timestamptz;
+alter table comments add column if not exists mod_state text check (mod_state in ('removed'));
+alter table comments add column if not exists mod_at timestamptz;
+
+-- 사용자가 API로 운영 상태를 바꾸지 못하게(관리자 함수만 바꿀 수 있음)
+create or replace function public.protect_mod_columns()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if coalesce(current_setting('tidnote.admin_write', true), '') <> 'on' then
+    if tg_op = 'INSERT' then
+      new.mod_state := null;
+      new.mod_at := null;
+    else
+      new.mod_state := old.mod_state;
+      new.mod_at := old.mod_at;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_post_mod_trigger on public.posts;
+create trigger protect_post_mod_trigger
+  before insert or update on public.posts
+  for each row execute function public.protect_mod_columns();
+drop trigger if exists protect_comment_mod_trigger on public.comments;
+create trigger protect_comment_mod_trigger
+  before insert or update on public.comments
+  for each row execute function public.protect_mod_columns();
+
+-- 숨긴 글·댓글, 정지된 사람의 댓글은 읽기에서 뺀다(기존 읽기 규칙에 "그리고" 조건으로 더해짐)
+drop policy if exists "hide moderated posts" on posts;
+create policy "hide moderated posts"
+  on posts as restrictive for select
+  using (mod_state is null or (mod_state = 'review' and author_id = auth.uid()));
+
+drop policy if exists "hide moderated comments" on comments;
+create policy "hide moderated comments"
+  on comments as restrictive for select
+  using (mod_state is null and (author_id = auth.uid() or not public.is_suspended(author_id)));
+
+-- 정지된 사람의 글·사진은 남에게 보이지 않는다(글, 사진, 좋아요 수 등 can_view_author 를 쓰는 모든 곳)
+create or replace function public.can_view_author(author uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    auth.uid() = author
+    or (
+      not public.is_blocked_pair(author)
+      and not public.is_suspended(author)
+      and (
+        exists (select 1 from public.profiles p where p.id = author and not p.is_private)
+        or exists (
+          select 1 from public.follows f
+          where f.following_id = author
+            and f.follower_id = auth.uid()
+            and f.status = 'accepted'
+        )
+      )
+    ),
+    false
+  );
+$$;
+
+-- 정지된 사람은 쓰기·고치기를 못 한다(신고·의견 보내기·임시저장·계정 삭제·내보내기는 가능)
+drop policy if exists "suspended users cannot post" on posts;
+create policy "suspended users cannot post"
+  on posts as restrictive for insert to authenticated
+  with check (not public.is_suspended(auth.uid()));
+drop policy if exists "suspended users cannot edit posts" on posts;
+create policy "suspended users cannot edit posts"
+  on posts as restrictive for update to authenticated
+  using (not public.is_suspended(auth.uid()));
+drop policy if exists "suspended users cannot comment" on comments;
+create policy "suspended users cannot comment"
+  on comments as restrictive for insert to authenticated
+  with check (not public.is_suspended(auth.uid()));
+drop policy if exists "suspended users cannot like" on post_likes;
+create policy "suspended users cannot like"
+  on post_likes as restrictive for insert to authenticated
+  with check (not public.is_suspended(auth.uid()));
+drop policy if exists "suspended users cannot follow" on follows;
+create policy "suspended users cannot follow"
+  on follows as restrictive for insert to authenticated
+  with check (not public.is_suspended(auth.uid()));
+drop policy if exists "suspended users cannot edit profile" on profiles;
+create policy "suspended users cannot edit profile"
+  on profiles as restrictive for update to authenticated
+  using (not public.is_suspended(auth.uid()));
+
+-- 5) 알림: 운영 알림 종류 추가. 운영 알림은 보낸 사람(actor) 없이 "Tidnote" 이름으로 보인다
+alter table notifications alter column actor_id drop not null;
+alter table notifications add column if not exists body text check (body is null or char_length(body) <= 500);
+alter table notifications add column if not exists ref_id bigint;
+alter table notifications drop constraint if exists notifications_type_check;
+alter table notifications add constraint notifications_type_check
+  check (type in ('comment', 'like', 'follow_request', 'follow', 'follow_accept',
+                  'report', 'feedback', 'notice', 'warning', 'report_result', 'support', 'content_removed'));
+
+create or replace function public.add_system_notification(p_user uuid, p_type text, p_body text, p_ref bigint)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.notifications (user_id, actor_id, type, body, ref_id)
+  select pr.id, null, p_type, p_body, p_ref from public.profiles pr where pr.id = p_user;
+$$;
+revoke all on function public.add_system_notification(uuid, text, text, bigint) from public, anon, authenticated;
+
+create or replace function public.notify_admins(p_actor uuid, p_type text, p_ref bigint, p_body text)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.notifications (user_id, actor_id, type, ref_id, body)
+  select a.user_id,
+         case when a.user_id = p_actor then null
+              else (select pr.id from public.profiles pr where pr.id = p_actor) end,
+         p_type, p_ref, p_body
+  from public.admins a
+  join public.profiles me on me.id = a.user_id;
+$$;
+revoke all on function public.notify_admins(uuid, text, bigint, text) from public, anon, authenticated;
+
+-- 신고·의견이 들어오면 관리자 알림
+create or replace function public.notify_admins_on_report()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.notify_admins(new.reporter_id, 'report', new.id, new.reason);
+  return new;
+end;
+$$;
+drop trigger if exists notify_admins_on_report_trigger on public.reports;
+create trigger notify_admins_on_report_trigger
+  after insert on public.reports
+  for each row execute function public.notify_admins_on_report();
+
+alter table feedback add column if not exists read_at timestamptz;
+
+create or replace function public.notify_admins_on_feedback()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.notify_admins(new.user_id, 'feedback', new.id, new.kind);
+  return new;
+end;
+$$;
+drop trigger if exists notify_admins_on_feedback_trigger on public.feedback;
+create trigger notify_admins_on_feedback_trigger
+  after insert on public.feedback
+  for each row execute function public.notify_admins_on_feedback();
+
+-- 6) 신고 처리자
+alter table reports add column if not exists handled_by uuid references auth.users(id) on delete set null;
+
+-- 7) 메인 상단 공지 띠(누구나 읽기, 관리자 함수만 쓰기)
+create table if not exists site_settings (
+  key text primary key check (key in ('notice_ko', 'notice_en')),
+  value text not null check (char_length(value) between 1 and 300),
+  updated_at timestamptz not null default now()
+);
+alter table site_settings enable row level security;
+revoke all on site_settings from anon, authenticated;
+grant select on site_settings to anon, authenticated;
+drop policy if exists "anyone can read site settings" on site_settings;
+create policy "anyone can read site settings"
+  on site_settings for select using (true);
+
+-- 8) 사진 파일: 관리자는 신고된(또는 조치한) 글의 사진만 볼 수 있고, 지울 목록(admin_photo_trash)에 오른 파일만 지울 수 있다
+create table if not exists admin_photo_trash (
+  bucket text not null check (bucket in ('post-images', 'avatars')),
+  path text not null,
+  created_at timestamptz not null default now(),
+  primary key (bucket, path)
+);
+alter table admin_photo_trash enable row level security;
+revoke all on admin_photo_trash from anon, authenticated;
+
+create or replace function public.admin_can_see_photo(p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.is_admin() and (
+    exists (select 1 from public.admin_photo_trash t where t.bucket = 'post-images' and t.path = p_name)
+    or exists (
+      select 1 from public.posts p
+      where p_name = any (p.images)
+        and (p.mod_state is not null
+             or exists (select 1 from public.reports r where r.target_type = 'post' and r.target_id = p.id))
+    )
+  );
+$$;
+revoke all on function public.admin_can_see_photo(text) from public, anon;
+grant execute on function public.admin_can_see_photo(text) to authenticated;
+
+create or replace function public.admin_can_delete_photo(p_bucket text, p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.is_admin()
+    and exists (select 1 from public.admin_photo_trash t where t.bucket = p_bucket and t.path = p_name);
+$$;
+revoke all on function public.admin_can_delete_photo(text, text) from public, anon;
+grant execute on function public.admin_can_delete_photo(text, text) to authenticated;
+
+drop policy if exists "admin can view reported post images" on storage.objects;
+create policy "admin can view reported post images"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'post-images' and public.admin_can_see_photo(name));
+drop policy if exists "admin can delete trashed images" on storage.objects;
+create policy "admin can delete trashed images"
+  on storage.objects for delete to authenticated
+  using (public.admin_can_delete_photo(bucket_id, name));
+
+-- 9) 관리자 함수들 (모두 맨 앞에서 관리자인지 확인)
+
+-- 9-1) 현황판: 오늘 숫자, 최근 7일(한국 시간), 번역·저장공간. 열 때마다 90일 지난 보관 자료를 정리한다(9-14)
+create or replace function public.admin_dashboard()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  day0 timestamptz := date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul';
+  result jsonb;
+begin
+  perform public.assert_admin();
+  select jsonb_build_object(
+    'open_reports', (select count(*) from public.reports r where r.status = 'open'),
+    'open_self_harm', (select count(*) from public.reports r where r.status = 'open' and r.reason = 'self_harm'),
+    'unread_feedback', (select count(*) from public.feedback f where f.read_at is null),
+    'members', (select count(*) from public.profiles),
+    'suspended', (select count(*) from public.profiles pr where public.is_suspended(pr.id)),
+    'removed_posts', (select count(*) from public.posts p where p.mod_state is not null),
+    'translation_today', (select coalesce(sum(t.chars), 0) from public.translation_log t where t.created_at >= day0),
+    'translation_30d', (select coalesce(sum(t.chars), 0) from public.translation_log t where t.created_at > now() - interval '30 days'),
+    'storage_posts', (select coalesce(sum((o.metadata ->> 'size')::bigint), 0) from storage.objects o where o.bucket_id = 'post-images'),
+    'storage_avatars', (select coalesce(sum((o.metadata ->> 'size')::bigint), 0) from storage.objects o where o.bucket_id = 'avatars'),
+    'days', (
+      select jsonb_agg(jsonb_build_object(
+        'day', to_char(d.s at time zone 'Asia/Seoul', 'YYYY-MM-DD'),
+        'signups', (select count(*) from public.profiles x where x.created_at >= d.s and x.created_at < d.s + interval '1 day'),
+        'posts', (select count(*) from public.posts x where x.created_at >= d.s and x.created_at < d.s + interval '1 day'),
+        'comments', (select count(*) from public.comments x where x.created_at >= d.s and x.created_at < d.s + interval '1 day'),
+        'likes', (select count(*) from public.post_likes x where x.created_at >= d.s and x.created_at < d.s + interval '1 day'),
+        'active', (select count(distinct a.uid) from (
+            select x.author_id as uid from public.posts x where x.created_at >= d.s and x.created_at < d.s + interval '1 day'
+            union all select x.author_id from public.comments x where x.created_at >= d.s and x.created_at < d.s + interval '1 day'
+            union all select x.user_id from public.post_likes x where x.created_at >= d.s and x.created_at < d.s + interval '1 day'
+          ) a)
+      ) order by d.s desc)
+      from generate_series(day0 - interval '6 days', day0, interval '1 day') as d(s)
+    )
+  ) into result;
+  return result;
+end;
+$$;
+
+-- 신고된 대상의 주인(글쓴이·댓글 쓴 사람·프로필 주인)이 받은 신고 수
+create or replace function public.reports_against(p_user uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select count(*) from public.reports r
+  where (r.target_type = 'profile' and r.target_user = p_user)
+     or (r.target_type = 'post' and exists (select 1 from public.posts p where p.id = r.target_id and p.author_id = p_user))
+     or (r.target_type = 'comment' and exists (select 1 from public.comments c where c.id = r.target_id and c.author_id = p_user));
+$$;
+revoke all on function public.reports_against(uuid) from public, anon, authenticated;
+
+-- 9-2) 신고 목록: open(열린 것: 자해 우려 먼저, 오래된 순) / closed(닫은 것: 최근 처리 순)
+create or replace function public.admin_reports(p_status text default 'open', p_limit integer default 200)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  result jsonb;
+begin
+  perform public.assert_admin();
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.sort_key), '[]'::jsonb) into result
+  from (
+    select r.id, r.created_at, r.reason, r.details, r.status, r.handled_at, r.handled_note,
+           r.target_type, r.target_id, r.target_user,
+           r.reporter_id, rp.nickname as reporter_nickname, rp.created_at as reporter_joined,
+           (select count(*) from public.reports r2 where r2.reporter_id = r.reporter_id) as reporter_reports,
+           (select count(*) from public.reports r2 where r2.reporter_id = r.reporter_id and r2.status = 'dismissed') as reporter_dismissed,
+           o.owner_id, op.nickname as owner_nickname,
+           case when o.owner_id is null then 0 else public.reports_against(o.owner_id) end as owner_reports,
+           (select count(*) from public.admin_log l where l.target_user = o.owner_id and l.action <> 'view') as owner_actions,
+           public.is_suspended(o.owner_id) as owner_suspended,
+           o.preview, o.state, o.post_id,
+           row_number() over (order by
+             case when p_status = 'open' then (r.reason = 'self_harm')::int else 0 end desc,
+             case when p_status = 'open' then extract(epoch from r.created_at) else -extract(epoch from coalesce(r.handled_at, r.created_at)) end
+           ) as sort_key
+    from public.reports r
+    left join public.profiles rp on rp.id = r.reporter_id
+    left join lateral (
+      select
+        case r.target_type when 'post' then p.author_id when 'comment' then c.author_id else r.target_user end as owner_id,
+        case r.target_type when 'post' then left(p.title, 80) when 'comment' then left(c.content, 80) else left(tp.nickname, 80) end as preview,
+        case
+          when r.target_type = 'post' and p.id is null then 'deleted'
+          when r.target_type = 'comment' and c.id is null then 'deleted'
+          when r.target_type = 'post' then coalesce(p.mod_state, 'ok')
+          when r.target_type = 'comment' then coalesce(c.mod_state, 'ok')
+          else 'ok'
+        end as state,
+        case r.target_type when 'post' then p.id when 'comment' then c.post_id end as post_id
+      from (select 1) one
+      left join public.posts p on r.target_type = 'post' and p.id = r.target_id
+      left join public.comments c on r.target_type = 'comment' and c.id = r.target_id
+      left join public.profiles tp on r.target_type = 'profile' and tp.id = r.target_user
+    ) o on true
+    left join public.profiles op on op.id = o.owner_id
+    where (p_status = 'open' and r.status = 'open') or (p_status <> 'open' and r.status <> 'open')
+    order by sort_key
+    limit least(greatest(coalesce(p_limit, 200), 1), 500)
+  ) x;
+  return result;
+end;
+$$;
+
+-- 9-3) 원문 보기: 신고됐거나(닫힌 신고 포함) 이미 조치한 대상만. 볼 때마다 기록
+create or replace function public.admin_get_target(p_type text, p_id bigint default null, p_user uuid default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  result jsonb;
+  owner uuid;
+begin
+  perform public.assert_admin();
+  if p_type = 'post' then
+    if not exists (select 1 from public.reports r where r.target_type = 'post' and r.target_id = p_id)
+       and not exists (select 1 from public.posts p where p.id = p_id and p.mod_state is not null) then
+      raise exception 'Not reported';
+    end if;
+    select jsonb_build_object('id', p.id, 'title', p.title, 'content', p.content, 'images', p.images,
+             'created_at', p.created_at, 'mod_state', p.mod_state, 'mod_at', p.mod_at, 'tags', p.tags,
+             'categories', p.categories, 'author_id', p.author_id, 'nickname', pr.nickname, 'is_private', pr.is_private),
+           p.author_id
+      into result, owner
+      from public.posts p join public.profiles pr on pr.id = p.author_id where p.id = p_id;
+  elsif p_type = 'comment' then
+    if not exists (select 1 from public.reports r where r.target_type = 'comment' and r.target_id = p_id)
+       and not exists (select 1 from public.comments c where c.id = p_id and c.mod_state is not null) then
+      raise exception 'Not reported';
+    end if;
+    select jsonb_build_object('id', c.id, 'content', c.content, 'created_at', c.created_at, 'mod_state', c.mod_state,
+             'mod_at', c.mod_at, 'post_id', c.post_id, 'post_title', p.title, 'author_id', c.author_id, 'nickname', pr.nickname),
+           c.author_id
+      into result, owner
+      from public.comments c join public.profiles pr on pr.id = c.author_id
+      left join public.posts p on p.id = c.post_id
+     where c.id = p_id;
+  elsif p_type = 'profile' then
+    if not exists (select 1 from public.reports r where r.target_type = 'profile' and r.target_user = p_user)
+       and not exists (select 1 from public.admin_log l where l.target_user = p_user and l.action = 'profile_clear') then
+      raise exception 'Not reported';
+    end if;
+    select jsonb_build_object('id', pr.id, 'nickname', pr.nickname, 'bio', pr.bio, 'avatar_path', pr.avatar_path,
+             'is_private', pr.is_private, 'created_at', pr.created_at),
+           pr.id
+      into result, owner
+      from public.profiles pr where pr.id = p_user;
+  else
+    raise exception 'Bad type';
+  end if;
+  if result is not null then
+    perform public.admin_write_log('view', p_type, p_id, owner, null);
+  end if;
+  return result;
+end;
+$$;
+
+-- 9-4) 대상에 걸린 열린 신고를 닫고 신고한 사람에게 결과 알림(내부용)
+create or replace function public.close_reports_internal(p_ids bigint[], p_status text, p_note text)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n integer;
+begin
+  with closed as (
+    update public.reports r
+       set status = p_status, handled_at = now(), handled_note = left(p_note, 500), handled_by = auth.uid()
+     where r.id = any (p_ids) and r.status = 'open'
+    returning r.id, r.reporter_id
+  ), sent as (
+    insert into public.notifications (user_id, actor_id, type, body, ref_id)
+    select distinct on (c.reporter_id) c.reporter_id, null, 'report_result',
+           case when p_status = 'resolved' then 'actioned' else 'no_violation' end, c.id
+      from closed c
+      join public.profiles pr on pr.id = c.reporter_id
+     where c.reporter_id is distinct from auth.uid()
+    returning 1
+  )
+  select count(*) into n from closed;
+  if n > 0 then
+    perform public.admin_write_log('report_close', 'report', null, null,
+      jsonb_build_object('ids', p_ids, 'result', p_status, 'note', left(p_note, 500)));
+  end if;
+  return n;
+end;
+$$;
+revoke all on function public.close_reports_internal(bigint[], text, text) from public, anon, authenticated;
+
+-- 9-5) 신고 닫기: resolved(조치함) / dismissed(문제 없음)
+create or replace function public.admin_close_reports(p_ids bigint[], p_result text, p_note text default null)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.assert_admin();
+  if p_result not in ('resolved', 'dismissed') then
+    raise exception 'Bad result';
+  end if;
+  return public.close_reports_internal(p_ids, p_result, p_note);
+end;
+$$;
+
+-- 9-6) 글 상태: review(검토 중 숨김) / removed(삭제: 숨기고 90일 보관, 열린 신고는 '조치함'으로 닫힘) / clear(되돌리기)
+create or replace function public.admin_set_post_state(p_post bigint, p_state text, p_note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  owner uuid;
+  ids bigint[];
+begin
+  perform public.assert_admin();
+  if p_state not in ('review', 'removed', 'clear') then
+    raise exception 'Bad state';
+  end if;
+  select p.author_id into owner from public.posts p where p.id = p_post;
+  if owner is null then
+    raise exception 'Not found';
+  end if;
+  perform set_config('tidnote.admin_write', 'on', true);
+  update public.posts
+     set mod_state = case when p_state = 'clear' then null else p_state end,
+         mod_at = case when p_state = 'clear' then null else now() end
+   where id = p_post;
+  perform set_config('tidnote.admin_write', '', true);
+  perform public.admin_write_log('post_' || p_state, 'post', p_post, owner, jsonb_build_object('note', left(p_note, 500)));
+  if p_state = 'removed' then
+    perform public.add_system_notification(owner, 'content_removed', 'post', p_post);
+    select array_agg(r.id) into ids from public.reports r
+     where r.target_type = 'post' and r.target_id = p_post and r.status = 'open';
+    if ids is not null then
+      perform public.close_reports_internal(ids, 'resolved', p_note);
+    end if;
+  end if;
+end;
+$$;
+
+-- 9-7) 댓글 상태: removed(삭제: 숨기고 90일 보관) / clear(되돌리기)
+create or replace function public.admin_set_comment_state(p_comment bigint, p_state text, p_note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  owner uuid;
+  ids bigint[];
+begin
+  perform public.assert_admin();
+  if p_state not in ('removed', 'clear') then
+    raise exception 'Bad state';
+  end if;
+  select c.author_id into owner from public.comments c where c.id = p_comment;
+  if owner is null then
+    raise exception 'Not found';
+  end if;
+  perform set_config('tidnote.admin_write', 'on', true);
+  update public.comments
+     set mod_state = case when p_state = 'clear' then null else p_state end,
+         mod_at = case when p_state = 'clear' then null else now() end
+   where id = p_comment;
+  perform set_config('tidnote.admin_write', '', true);
+  perform public.admin_write_log('comment_' || p_state, 'comment', p_comment, owner, jsonb_build_object('note', left(p_note, 500)));
+  if p_state = 'removed' then
+    perform public.add_system_notification(owner, 'content_removed', 'comment', p_comment);
+    select array_agg(r.id) into ids from public.reports r
+     where r.target_type = 'comment' and r.target_id = p_comment and r.status = 'open';
+    if ids is not null then
+      perform public.close_reports_internal(ids, 'resolved', p_note);
+    end if;
+  end if;
+end;
+$$;
+
+-- 9-8) 글에서 사진 한 장만 빼기: 글 속 [사진N] 번호를 다시 매기고, 파일은 지울 목록에 올린다(화면이 Storage에서 지움)
+create or replace function public.admin_remove_photo(p_post bigint, p_path text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p record;
+  idx integer;
+  n integer;
+  body text;
+  imgs text[];
+begin
+  perform public.assert_admin();
+  select * into p from public.posts where id = p_post;
+  if p.id is null then
+    raise exception 'Not found';
+  end if;
+  if not exists (select 1 from public.reports r where r.target_type = 'post' and r.target_id = p_post) and p.mod_state is null then
+    raise exception 'Not reported';
+  end if;
+  idx := array_position(p.images, p_path);
+  if idx is null then
+    raise exception 'Not found';
+  end if;
+  n := cardinality(p.images);
+  body := regexp_replace(p.content, '\[(사진|photo)' || idx || '\]', '', 'gi');
+  for i in idx + 1 .. n loop
+    body := regexp_replace(body, '\[(사진|photo)' || i || '\]', '[\1' || (i - 1) || ']', 'gi');
+  end loop;
+  if btrim(body) = '' then
+    body := '-';
+  end if;
+  imgs := array_remove(p.images, p_path);
+  update public.posts
+     set content = body,
+         images = imgs,
+         image_path = case when image_path = p_path then imgs[1] else image_path end
+   where id = p_post;
+  insert into public.admin_photo_trash (bucket, path) values ('post-images', p_path) on conflict do nothing;
+  perform public.admin_write_log('photo_remove', 'post', p_post, p.author_id, jsonb_build_object('path', p_path));
+  perform public.add_system_notification(p.author_id, 'content_removed', 'photo', p_post);
+  return p_path;
+end;
+$$;
+
+-- 9-9) 프로필 정리: nickname(기본 닉네임으로) / bio(소개 지우기) / avatar(사진 지우기, 파일은 지울 목록에)
+create or replace function public.admin_clear_profile(p_user uuid, p_fields text[])
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  pr record;
+  nick text;
+  len integer := 8;
+begin
+  perform public.assert_admin();
+  select * into pr from public.profiles where id = p_user;
+  if pr.id is null then
+    raise exception 'Not found';
+  end if;
+  if 'nickname' = any (p_fields) then
+    loop
+      nick := 'user_' || substr(replace(p_user::text, '-', ''), 1, len);
+      exit when not exists (select 1 from public.profiles x where lower(x.nickname) = lower(nick) and x.id <> p_user);
+      len := len + 2;
+    end loop;
+    update public.profiles set nickname = nick where id = p_user;
+  end if;
+  if 'bio' = any (p_fields) then
+    update public.profiles set bio = '' where id = p_user;
+  end if;
+  if 'avatar' = any (p_fields) and pr.avatar_path is not null then
+    insert into public.admin_photo_trash (bucket, path) values ('avatars', pr.avatar_path) on conflict do nothing;
+    update public.profiles set avatar_path = null where id = p_user;
+  end if;
+  perform public.admin_write_log('profile_clear', 'profile', null, p_user,
+    jsonb_build_object('fields', p_fields, 'old_nickname', pr.nickname));
+  perform public.add_system_notification(p_user, 'content_removed', 'profile', null);
+  return jsonb_build_object('avatar', case when 'avatar' = any (p_fields) then pr.avatar_path end);
+end;
+$$;
+
+-- 9-10) 정지(p_days: 7, 30 등 / null 이면 영구), 정지 해제
+create or replace function public.admin_suspend(p_user uuid, p_days integer, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.assert_admin();
+  if p_user = auth.uid() or exists (select 1 from public.admins a where a.user_id = p_user) then
+    raise exception 'Cannot suspend admin';
+  end if;
+  if p_days is not null and (p_days < 1 or p_days > 3650) then
+    raise exception 'Bad days';
+  end if;
+  if coalesce(btrim(p_reason), '') = '' then
+    raise exception 'Reason required';
+  end if;
+  insert into public.suspensions (user_id, until, reason, created_by)
+  values (p_user, case when p_days is null then null else now() + make_interval(days => p_days) end, left(btrim(p_reason), 300), auth.uid())
+  on conflict (user_id) do update
+    set until = excluded.until, reason = excluded.reason, created_by = excluded.created_by, created_at = now();
+  perform public.admin_write_log('suspend', 'user', null, p_user, jsonb_build_object('days', p_days, 'reason', left(p_reason, 300)));
+end;
+$$;
+
+create or replace function public.admin_unsuspend(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.assert_admin();
+  delete from public.suspensions where user_id = p_user;
+  update auth.users set banned_until = null where id = p_user and banned_until is not null;
+  perform public.admin_write_log('unsuspend', 'user', null, p_user, null);
+end;
+$$;
+
+-- 9-11) 경고 보내기(알림센터에 운영 경고), 위기 상담 안내 보내기
+create or replace function public.admin_warn(p_user uuid, p_message text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.assert_admin();
+  if char_length(coalesce(btrim(p_message), '')) not between 1 and 500 then
+    raise exception 'Bad message';
+  end if;
+  perform public.add_system_notification(p_user, 'warning', btrim(p_message), null);
+  perform public.admin_write_log('warn', 'user', null, p_user, jsonb_build_object('message', btrim(p_message)));
+end;
+$$;
+
+create or replace function public.admin_send_support(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.assert_admin();
+  perform public.add_system_notification(p_user, 'support', null, null);
+  perform public.admin_write_log('support', 'user', null, p_user, null);
+end;
+$$;
+
+-- 9-12) 회원 찾기(닉네임 일부) 또는 한 사람(p_user). 이메일은 돌려주지 않는다
+create or replace function public.admin_users(p_query text default null, p_user uuid default null, p_limit integer default 50, p_offset integer default 0)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  result jsonb;
+  q text := nullif(btrim(coalesce(p_query, '')), '');
+begin
+  perform public.assert_admin();
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb) into result
+  from (
+    select pr.id, pr.nickname, pr.created_at, pr.is_private, pr.avatar_path,
+           (select count(*) from public.posts p where p.author_id = pr.id) as posts,
+           (select count(*) from public.comments c where c.author_id = pr.id) as comments,
+           public.reports_against(pr.id) as reports_received,
+           (select count(*) from public.reports r where r.reporter_id = pr.id) as reports_made,
+           public.is_suspended(pr.id) as suspended,
+           s.until as suspend_until, s.reason as suspend_reason,
+           (select count(*) from public.admin_log l where l.target_user = pr.id and l.action <> 'view') as actions,
+           exists (select 1 from public.admins a where a.user_id = pr.id) as is_admin
+    from public.profiles pr
+    left join public.suspensions s on s.user_id = pr.id and (s.until is null or s.until > now())
+    where (p_user is null or pr.id = p_user)
+      and (q is null or pr.nickname ilike '%' || replace(replace(replace(q, '\', '\\'), '%', '\%'), '_', '\_') || '%')
+    order by pr.created_at desc
+    limit least(greatest(coalesce(p_limit, 50), 1), 200)
+    offset greatest(coalesce(p_offset, 0), 0)
+  ) x;
+  return result;
+end;
+$$;
+
+-- 9-13) 의견함, 읽음 표시
+create or replace function public.admin_feedback(p_unread_only boolean default true, p_limit integer default 100)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  result jsonb;
+begin
+  perform public.assert_admin();
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb) into result
+  from (
+    select f.id, f.created_at, f.kind, f.message, f.read_at, f.user_id, pr.nickname
+    from public.feedback f
+    left join public.profiles pr on pr.id = f.user_id
+    where not coalesce(p_unread_only, true) or f.read_at is null
+    order by f.created_at desc
+    limit least(greatest(coalesce(p_limit, 100), 1), 500)
+  ) x;
+  return result;
+end;
+$$;
+
+create or replace function public.admin_mark_feedback(p_ids bigint[], p_read boolean default true)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.assert_admin();
+  update public.feedback set read_at = case when p_read then now() else null end where id = any (p_ids);
+end;
+$$;
+
+-- 9-14) 전체 공지(모든 회원의 알림센터), 메인 상단 공지 띠(빈 값이면 내림)
+create or replace function public.admin_broadcast(p_message text)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n integer;
+begin
+  perform public.assert_admin();
+  if char_length(coalesce(btrim(p_message), '')) not between 1 and 500 then
+    raise exception 'Bad message';
+  end if;
+  insert into public.notifications (user_id, actor_id, type, body)
+  select pr.id, null, 'notice', btrim(p_message) from public.profiles pr where pr.id <> auth.uid();
+  get diagnostics n = row_count;
+  perform public.admin_write_log('broadcast', null, null, null, jsonb_build_object('message', btrim(p_message), 'count', n));
+  return n;
+end;
+$$;
+
+create or replace function public.admin_set_notice(p_ko text, p_en text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.assert_admin();
+  delete from public.site_settings where key in ('notice_ko', 'notice_en');
+  if coalesce(btrim(p_ko), '') <> '' then
+    insert into public.site_settings (key, value) values ('notice_ko', left(btrim(p_ko), 300));
+  end if;
+  if coalesce(btrim(p_en), '') <> '' then
+    insert into public.site_settings (key, value) values ('notice_en', left(btrim(p_en), 300));
+  end if;
+  perform public.admin_write_log('site_notice', null, null, null, jsonb_build_object('ko', p_ko, 'en', p_en));
+end;
+$$;
+
+-- 9-15) 활동 기록 보기(전체 또는 한 사람에 관한 것)
+create or replace function public.admin_logs(p_user uuid default null, p_limit integer default 100, p_before bigint default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  result jsonb;
+begin
+  perform public.assert_admin();
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.id desc), '[]'::jsonb) into result
+  from (
+    select l.id, l.created_at, l.action, l.target_type, l.target_id, l.target_user, l.detail,
+           ap.nickname as admin_nickname, tp.nickname as target_nickname
+    from public.admin_log l
+    left join public.profiles ap on ap.id = l.admin_id
+    left join public.profiles tp on tp.id = l.target_user
+    where (p_user is null or l.target_user = p_user)
+      and (p_before is null or l.id < p_before)
+    order by l.id desc
+    limit least(greatest(coalesce(p_limit, 100), 1), 300)
+  ) x;
+  return result;
+end;
+$$;
+
+-- 9-16) 90일 지난 보관 자료 정리: 삭제(숨김)한 글·댓글을 영구 삭제하고, 그 사진은 지울 목록에. 오래된 기록도 삭제.
+--       돌려주는 목록(trash)의 파일을 화면이 Storage에서 지운 뒤 admin_trash_done 으로 목록에서 뺀다
+create or replace function public.admin_purge_expired()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  cutoff timestamptz := now() - interval '90 days';
+  np integer;
+  nc integer;
+  trash jsonb;
+begin
+  perform public.assert_admin();
+  insert into public.admin_photo_trash (bucket, path)
+  select 'post-images', img from public.posts p, unnest(p.images) img
+   where p.mod_state = 'removed' and p.mod_at < cutoff
+  on conflict do nothing;
+  delete from public.posts where mod_state = 'removed' and mod_at < cutoff;
+  get diagnostics np = row_count;
+  delete from public.comments where mod_state = 'removed' and mod_at < cutoff;
+  get diagnostics nc = row_count;
+  delete from public.admin_log where created_at < cutoff;
+  delete from public.moderation_log where created_at < cutoff;
+  delete from public.suspensions where until is not null and until < cutoff;
+  select coalesce(jsonb_agg(jsonb_build_object('bucket', t.bucket, 'path', t.path)), '[]'::jsonb) into trash
+    from (select * from public.admin_photo_trash order by created_at limit 200) t;
+  return jsonb_build_object('posts', np, 'comments', nc, 'trash', trash);
+end;
+$$;
+
+create or replace function public.admin_trash_done(p_bucket text, p_paths text[])
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.assert_admin();
+  delete from public.admin_photo_trash where bucket = p_bucket and path = any (p_paths);
+end;
+$$;
+
+-- 관리자 함수 권한: 로그인한 사람만 부를 수 있고(그래도 관리자가 아니면 함수 안에서 거절), 로그아웃 상태는 부를 수 없다
+do $$
+declare
+  f text;
+begin
+  foreach f in array array[
+    'admin_dashboard()', 'admin_reports(text, integer)', 'admin_get_target(text, bigint, uuid)',
+    'admin_close_reports(bigint[], text, text)', 'admin_set_post_state(bigint, text, text)',
+    'admin_set_comment_state(bigint, text, text)', 'admin_remove_photo(bigint, text)',
+    'admin_clear_profile(uuid, text[])', 'admin_suspend(uuid, integer, text)', 'admin_unsuspend(uuid)',
+    'admin_warn(uuid, text)', 'admin_send_support(uuid)', 'admin_users(text, uuid, integer, integer)',
+    'admin_feedback(boolean, integer)', 'admin_mark_feedback(bigint[], boolean)', 'admin_broadcast(text)',
+    'admin_set_notice(text, text)', 'admin_logs(uuid, integer, bigint)', 'admin_purge_expired()',
+    'admin_trash_done(text, text[])'
+  ] loop
+    execute 'revoke all on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+end;
+$$;
+
+-- 10) 정지된 사람은 사람 추천·좋아요한 사람 목록에서도 뺀다
+create or replace function public.get_suggested_people(p_limit integer default 30)
+returns table (id uuid, nickname text, avatar_path text, bio text, is_private boolean, reason text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with me as (
+    select auth.uid() as uid
+  ),
+  excluded as (
+    select (select uid from me) as id
+    union select f.following_id from public.follows f where f.follower_id = (select uid from me)
+    union select b.blocked_id from public.blocks b where b.blocker_id = (select uid from me)
+    union select b.blocker_id from public.blocks b where b.blocked_id = (select uid from me)
+    union select s.user_id from public.suspensions s where s.until is null or s.until > now()
+    union select u.id from auth.users u where u.banned_until > now()
+  ),
+  my_cats as (
+    select coalesce(array_agg(distinct c), '{}') as cats
+    from public.posts p, unnest(p.categories) c
+    where p.author_id = (select uid from me)
+  ),
+  follows_you as (
+    select f.follower_id as id, 1000 as score, 'follows_you' as reason
+    from public.follows f
+    where f.following_id = (select uid from me) and f.status = 'accepted'
+  ),
+  mutual as (
+    select f2.following_id as id,
+           800 + least(count(distinct f1.following_id), 20)::integer * 10 as score,
+           'mutual' as reason
+    from public.follows f1
+    join public.follows f2 on f2.follower_id = f1.following_id and f2.status = 'accepted'
+    where f1.follower_id = (select uid from me) and f1.status = 'accepted'
+    group by f2.following_id
+    having count(distinct f1.following_id) >= 2
+  ),
+  active as (
+    select p.author_id as id,
+           case when bool_or(p.categories && (select cats from my_cats)) then 500 else 300 end + least(count(*), 50)::integer * 5 as score,
+           case when bool_or(p.categories && (select cats from my_cats)) then 'similar' else 'active' end as reason
+    from public.posts p
+    where p.created_at > now() - interval '30 days'
+      and public.can_view_author(p.author_id)
+    group by p.author_id
+  ),
+  newbies as (
+    select pr.id, 100 as score, 'new' as reason
+    from public.profiles pr
+    where pr.created_at > now() - interval '14 days'
+  ),
+  everyone as (
+    select pr.id, 0 as score, 'member' as reason from public.profiles pr
+  ),
+  cand as (
+    select * from follows_you
+    union all select * from mutual
+    union all select * from active
+    union all select * from newbies
+    union all select * from everyone
+  ),
+  ranked as (
+    select c.id, max(c.score) as score, (array_agg(c.reason order by c.score desc))[1] as reason
+    from cand c
+    where c.id is not null
+      and not exists (select 1 from excluded e where e.id = c.id)
+    group by c.id
+  )
+  select pr.id, pr.nickname, pr.avatar_path, pr.bio, pr.is_private, r.reason
+  from ranked r
+  join public.profiles pr on pr.id = r.id
+  order by r.score desc, pr.created_at desc
+  limit least(greatest(coalesce(p_limit, 30), 1), 50);
+$$;
+
+create or replace function public.get_post_likers(p_post bigint)
+returns table (user_id uuid, nickname text, avatar_path text, liked_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select pr.id, pr.nickname, pr.avatar_path, l.created_at
+  from public.post_likes l
+  join public.profiles pr on pr.id = l.user_id
+  where l.post_id = p_post
+    and public.can_see_likes(p_post)
+    and not public.is_blocked_pair(l.user_id)
+    and not public.is_suspended(l.user_id)
+  order by l.created_at desc
+  limit 300;
+$$;
+
+notify pgrst, 'reload schema';

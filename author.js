@@ -38,6 +38,14 @@
   }
 
   if (posts.length === 0) {
+    // 87일차: 이용이 제한된(정지된) 계정이면 그렇다고 알려 준다
+    try {
+      const { data: restricted } = await db.rpc('is_suspended', { p_user: authorId });
+      if (restricted === true) {
+        list.textContent = t('suspend.profile_notice');
+        return;
+      }
+    } catch (e) {}
     // 내가 차단한 계정이면 글이 없는 것이 아니라 숨겨진 것이므로 이유를 알려 준다
     const relation = await getBlockRelation(authorId);
     list.textContent = relation === 'blocking' ? t('block.hidden_posts') : t('blog.empty');

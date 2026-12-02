@@ -2,7 +2,7 @@
 const TERMS_VERSION = '2027-01-01';
 
 // 85일차: 배포 버전 번호. 나중에 불러오는 스크립트 주소에도 붙여, 옛 파일이 섞이지 않게 한다(node bump-version.js 로 올림)
-const ASSET_VERSION = '85';
+const ASSET_VERSION = '87';
 
 // 필요할 때만 스크립트를 불러온다
 function loadScript(src) {
@@ -378,6 +378,7 @@ async function renderNav() {
   nav.append(buildNotifBell());
   nav.append(buildAccountMenu(session.user.id, pendingCount || 0));
   refreshNotifBadge();
+  applyAccountFlags();
   // 화면을 보고 있는 동안 1분마다 새 알림 수를 확인한다
   setInterval(function () {
     if (document.visibilityState === 'visible') refreshNotifBadge();
@@ -385,6 +386,57 @@ async function renderNav() {
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') refreshNotifBadge();
   });
+}
+
+// ---------- 87일차: 내 계정 상태(관리자 메뉴, 이용 제한 안내 띠) ----------
+// DB 함수 my_account_flags 는 로그인한 사람 자신의 상태만 돌려준다. 함수가 아직 없으면(SQL 실행 전) 아무것도 하지 않는다.
+async function applyAccountFlags() {
+  let flags = null;
+  try {
+    const { data, error } = await db.rpc('my_account_flags');
+    if (!error) flags = data;
+  } catch (e) {}
+  if (!flags) return;
+
+  if (flags.admin) {
+    const menu = document.getElementById('account-menu');
+    const settingsLink = menu && menu.querySelector('a[href="settings.html"]');
+    if (menu && !menu.querySelector('.admin-link')) {
+      const a = document.createElement('a');
+      a.href = 'admin.html';
+      a.className = 'admin-link';
+      a.textContent = tt('nav.admin', 'Admin');
+      if (settingsLink) settingsLink.before(a);
+      else menu.prepend(a);
+    }
+  }
+
+  if (flags.suspended && typeof t === 'function' && !document.querySelector('.suspend-banner')) {
+    const main = document.querySelector('main');
+    if (!main) return;
+    const box = document.createElement('div');
+    box.className = 'suspend-banner';
+    box.setAttribute('role', 'status');
+    const title = document.createElement('strong');
+    title.textContent = t('suspend.title');
+    const text = document.createElement('p');
+    text.textContent = flags.until
+      ? t('suspend.body', { until: new Date(flags.until).toLocaleString(typeof dateLocale === 'function' ? dateLocale() : undefined, { dateStyle: 'medium', timeStyle: 'short' }) })
+      : t('suspend.body_forever');
+    box.append(title, text);
+    if (flags.reason) {
+      const reason = document.createElement('p');
+      reason.textContent = t('suspend.reason', { reason: flags.reason });
+      box.append(reason);
+    }
+    const help = document.createElement('p');
+    const link = document.createElement('a');
+    link.href = 'settings.html?tab=about&item=feedback';
+    link.textContent = t('suspend.contact');
+    help.append(link);
+    box.append(help);
+    main.prepend(box);
+  }
 }
 
 // ---------- 68일차: 알림 종 아이콘 + 안 읽은 알림 수 ----------

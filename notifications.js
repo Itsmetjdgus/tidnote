@@ -73,7 +73,46 @@
     return box;
   }
 
+  // 87일차: 운영 알림(보낸 사람 없이 "Tidnote" 이름). 신고·의견 알림은 관리자에게만 온다
+  const SYSTEM_TYPES = ['notice', 'warning', 'report_result', 'support', 'content_removed'];
+
+  function systemText(n) {
+    if (n.type === 'notice') return t('notif.t_notice', { body: n.body || '' });
+    if (n.type === 'warning') return t('notif.t_warning', { body: n.body || '' });
+    if (n.type === 'support') return t('notif.t_support');
+    if (n.type === 'report_result') return t(n.body === 'actioned' ? 'notif.t_result_actioned' : 'notif.t_result_none');
+    const what = ['post', 'comment', 'photo', 'profile'].indexOf(n.body) !== -1 ? n.body : 'post';
+    return t('notif.t_removed_' + what);
+  }
+
+  function renderSystem(n) {
+    const li = document.createElement('li');
+    li.className = 'notif-item notif-system' + (n.read_at ? '' : ' unread') + (n.type === 'warning' ? ' notif-warning' : '');
+    const box = document.createElement(n.type === 'support' ? 'a' : 'div');
+    box.className = 'notif-link';
+    if (n.type === 'support') box.href = 'help.html';
+    const logo = document.createElement('img');
+    logo.className = 'avatar avatar-sm notif-logo';
+    logo.src = 'icon-192.png';
+    logo.alt = '';
+    const body = document.createElement('span');
+    body.className = 'notif-body';
+    const text = document.createElement('span');
+    text.className = 'notif-text';
+    const who = document.createElement('strong');
+    who.textContent = 'Tidnote';
+    text.append(who, ' ' + systemText(n));
+    const when = document.createElement('span');
+    when.className = 'date notif-when';
+    when.textContent = ago(n.created_at);
+    body.append(text, when);
+    box.append(logo, body);
+    li.append(box);
+    return li;
+  }
+
   function render(n) {
+    if (SYSTEM_TYPES.indexOf(n.type) !== -1) return renderSystem(n);
     const li = document.createElement('li');
     li.className = 'notif-item' + (n.read_at ? '' : ' unread');
     const name = n.actor && n.actor.nickname ? n.actor.nickname : t('comments.unknown');
@@ -91,6 +130,13 @@
       key = 'notif.t_request';
     } else if (n.type === 'follow_accept') {
       key = 'notif.t_accept';
+    } else if (n.type === 'report') {
+      // 관리자 알림: 누가, 어떤 사유로 신고했는지. 자해 우려는 눈에 띄게
+      key = n.body === 'self_harm' ? 'notif.t_report_urgent' : 'notif.t_report';
+      href = 'admin.html?tab=reports';
+    } else if (n.type === 'feedback') {
+      key = 'notif.t_feedback';
+      href = 'admin.html?tab=feedback';
     }
 
     const link = document.createElement('a');
@@ -99,7 +145,9 @@
     if (typeof createAvatar === 'function') link.append(createAvatar(name, n.actor ? n.actor.avatar_path : null, true));
     const text = document.createElement('span');
     text.className = 'notif-text';
-    setSentence(text, key, name, postTitle);
+    const reasonKey = 'report.r_' + (n.body || 'other');
+    setSentence(text, key, name, n.type === 'report' ? t(reasonKey) : n.type === 'feedback' ? t('fb.k_' + (n.body || 'other')) : postTitle);
+    if (n.type === 'report' && n.body === 'self_harm') li.classList.add('notif-urgent');
     li.dataset.name = name;
     const when = document.createElement('span');
     when.className = 'date notif-when';
@@ -118,7 +166,7 @@
     moreBtn.hidden = true;
     let q = db
       .from('notifications')
-      .select('id, type, actor_id, post_id, comment_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(nickname, avatar_path), posts(title)')
+      .select('id, type, actor_id, post_id, comment_id, created_at, read_at, body, ref_id, actor:profiles!notifications_actor_id_fkey(nickname, avatar_path), posts(title)')
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(PAGE);
