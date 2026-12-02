@@ -1,6 +1,8 @@
 // 로그인 창(모달). nav.js의 openLogin()이 필요할 때 불러온다.
 // next: 로그인한 뒤 갈 주소. 없으면 지금 화면을 새로고침한다.
-function showLoginModal(next) {
+// reason(92일차): 무엇을 누르다 로그인 창이 떴는지(post, like, follow ...). 제목 아래에 "~하려면 로그인해 주세요"를 보여 준다
+const LOGIN_REASONS = ['write', 'post', 'comment', 'like', 'follow', 'profile', 'people', 'tag', 'category', 'search', 'menu', 'more', 'prompt', 'default'];
+function showLoginModal(next, reason) {
   if (document.getElementById('login-modal')) return;
 
   const previousFocus = document.activeElement;
@@ -32,12 +34,15 @@ function showLoginModal(next) {
 
   dialog.append(closeBtn, logo, title);
 
-  // 글쓰기 아이콘을 눌러서 열린 경우에만 이유를 한 줄 알려 준다
-  if (next === 'write.html') {
+  // 왜 로그인해야 하는지 한 줄(글쓰기 아이콘, 로그아웃 상태에서 누른 것에 따라)
+  if (!reason && typeof next === 'string' && next.indexOf('write.html') === 0) reason = 'write';
+  if (reason && LOGIN_REASONS.indexOf(reason) !== -1) {
     const hint = document.createElement('p');
     hint.className = 'modal-sub';
-    hint.textContent = t('login.write_hint');
+    hint.id = 'login-modal-reason';
+    hint.textContent = t(reason === 'write' ? 'login.write_hint' : 'login.why_' + reason);
     dialog.append(hint);
+    dialog.setAttribute('aria-describedby', 'login-modal-reason');
   }
 
   const form = document.createElement('form');

@@ -21,8 +21,27 @@
   ].join(', ');
   const ACTIVE = 'a[href], button, [role="button"], summary, label, input[type="checkbox"], [tabindex]:not([tabindex="-1"])';
 
-  function wall(next) {
-    if (typeof openLogin === 'function') openLogin(next || undefined);
+  function wall(next, reason) {
+    if (typeof openLogin === 'function') openLogin(next || undefined, reason || 'default');
+  }
+
+  // 92일차: 누른 것에 따라 로그인 창에 보여 줄 이유
+  function reasonFor(el) {
+    const href = el.getAttribute('href') || '';
+    if (el.closest('.follow-btn')) return 'follow';
+    if (el.closest('.like-btn, .like-count-btn, .post-like-row')) return 'like';
+    if (el.closest('.card-comments') || href.indexOf('#comments') !== -1) return 'comment';
+    if (el.closest('.side-prompt')) return 'prompt';
+    if (href.indexOf('write.html') === 0) return 'write';
+    if (el.closest('.post-menu, .post-menu-wrap, [aria-haspopup]')) return 'menu';
+    if (el.closest('#category-bar, .chip, #feed-tabs')) return 'category';
+    if (href.indexOf('tag=') !== -1 || el.closest('.card-tags')) return 'tag';
+    if (href.indexOf('people.html') === 0 || el.closest('.side-all')) return 'people';
+    if (href.indexOf('author.html') === 0 || el.closest('.card-author, .side-person-card, .avatar, .avatar-sm')) return 'profile';
+    if (href.indexOf('post.html') === 0 || el.closest('.post-link, .card-thumb')) return 'post';
+    if (el.closest('.header-search')) return 'search';
+    if (el.closest('#feed-more, .feed-more')) return 'more';
+    return 'default';
   }
 
   // 클릭(키보드 Enter 로 링크·단추를 누른 것도 click 으로 들어온다). 다른 코드보다 먼저 받기 위해 capture 단계에서 막는다
@@ -38,7 +57,7 @@
       const href = el.getAttribute('href') || '';
       if (href && href.charAt(0) !== '#' && !/^[a-z]+:/i.test(href)) next = href;
     }
-    wall(next);
+    wall(next, reasonFor(el));
   }, true);
 
   // 검색(엔터·돋보기)
@@ -47,12 +66,13 @@
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
-    wall(null);
+    wall(null, event.target.closest('.header-search') ? 'search' : 'default');
   }, true);
 
   // 홈이 아닌 콘텐츠 화면을 주소로 바로 열었으면 바로 로그인 창(로그인하면 이 화면을 다시 보여 줌)
   const page = window.location.pathname.split('/').pop() || 'index.html';
-  if (['post.html', 'author.html', 'people.html', 'connections.html'].indexOf(page) !== -1) {
-    wall(page + window.location.search + window.location.hash);
+  const PAGE_REASON = { 'post.html': 'post', 'author.html': 'profile', 'people.html': 'people', 'connections.html': 'profile' };
+  if (PAGE_REASON[page]) {
+    wall(page + window.location.search + window.location.hash, PAGE_REASON[page]);
   }
 })();

@@ -2,7 +2,7 @@
 const TERMS_VERSION = '2027-01-01';
 
 // 85일차: 배포 버전 번호. 나중에 불러오는 스크립트 주소에도 붙여, 옛 파일이 섞이지 않게 한다(node bump-version.js 로 올림)
-const ASSET_VERSION = '91';
+const ASSET_VERSION = '92';
 
 // 필요할 때만 스크립트를 불러온다
 function loadScript(src) {
@@ -53,7 +53,7 @@ async function openSignup() {
 
 // 로그인 창 열기. next 가 있으면 로그인한 뒤 그 주소로 가고, 없으면 지금 화면을 새로고침한다.
 // 로그인 화면(login.html)에서는 창을 또 띄우지 않고 이메일 칸으로 커서만 옮긴다.
-async function openLogin(next) {
+async function openLogin(next, reason) {
   if (window.location.pathname.endsWith('login.html')) {
     const emailInput = document.getElementById('email');
     if (emailInput) emailInput.focus();
@@ -62,7 +62,7 @@ async function openLogin(next) {
   try {
     if (typeof t !== 'function') await loadScript('i18n.js');
     if (typeof showLoginModal !== 'function') await loadScript('login-modal.js');
-    showLoginModal(next);
+    showLoginModal(next, reason);
   } catch (e) {
     window.location.href = 'login.html';
   }
