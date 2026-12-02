@@ -24,6 +24,12 @@ async function signImagePaths(paths) {
   });
 }
 
+// 사진을 못 보여 줄 때: 카드 오른쪽 사진 칸(+N 표시 포함)이면 칸째로, 아니면 사진만 지운다(90일차)
+function removePostImage(img) {
+  const box = img.closest('.card-thumb');
+  (box || img).remove();
+}
+
 // root 안의 <img data-image-path="..."> 에 사진 주소를 채운다. 볼 권한이 없으면 사진 칸을 제거한다.
 async function fillPostImages(root) {
   const scope = root || document;
@@ -36,14 +42,14 @@ async function fillPostImages(root) {
     const path = img.dataset.imagePath;
     const cached = imageUrlCache[path];
     if (!cached) {
-      img.remove();
+      removePostImage(img);
       return;
     }
 
     // 페이지를 오래 열어 둬서 주소가 만료된 경우 한 번만 새 주소로 다시 시도
     img.addEventListener('error', async function () {
       if (img.dataset.retried) {
-        img.remove();
+        removePostImage(img);
         return;
       }
       img.dataset.retried = '1';
@@ -51,14 +57,14 @@ async function fillPostImages(root) {
       await signImagePaths([path]);
       const again = imageUrlCache[path];
       if (again) img.src = again.url;
-      else img.remove();
+      else removePostImage(img);
     });
 
     img.src = cached.url;
   });
 }
 
-// 77일차: 카드에 보여 줄 사진 경로 목록. 대표 사진을 맨 앞으로, 최대 10장
+// 77일차: 카드에 보여 줄 사진 경로 목록. 대표 사진을 맨 앞으로, 최대 10장(90일차부터는 첫 장과 장수만 씀)
 function cardPhotoPaths(post) {
   const list = Array.isArray(post.images) ? post.images.slice() : [];
   if (post.image_path) {
@@ -69,78 +75,25 @@ function cardPhotoPaths(post) {
   return list.slice(0, 10);
 }
 
-// 사진 넘겨 보기: 손가락으로 옆으로 밀거나(폰), 좌우 단추(PC)로 넘긴다. 사진을 누르면 글로 간다
-function createPhotoCarousel(paths, post) {
-  const box = document.createElement('div');
-  box.className = 'card-photos';
-  const track = document.createElement('div');
-  track.className = 'card-photos-track';
-  track.setAttribute('aria-label', t('photo.carousel', { n: paths.length }));
-  track.tabIndex = paths.length > 1 ? 0 : -1;
-  paths.forEach(function (path, i) {
-    const a = document.createElement('a');
-    a.className = 'card-photo';
-    a.href = 'post.html?id=' + post.id;
-    a.tabIndex = -1;
-    const img = document.createElement('img');
-    img.dataset.imagePath = path; // 실제 주소는 fillPostImages가 채운다
-    img.alt = paths.length > 1 ? post.title + ' (' + (i + 1) + '/' + paths.length + ')' : post.title;
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    a.append(img);
-    track.append(a);
-  });
-  box.append(track);
-  if (paths.length < 2) return box;
-
-  const count = document.createElement('span');
-  count.className = 'card-photos-count';
-  count.setAttribute('aria-hidden', 'true');
-  const dots = document.createElement('div');
-  dots.className = 'card-photos-dots';
-  dots.setAttribute('aria-hidden', 'true');
-  paths.forEach(function () { dots.append(document.createElement('span')); });
-
-  function make(dir) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'card-photos-nav ' + (dir < 0 ? 'prev' : 'next');
-    b.setAttribute('aria-label', t(dir < 0 ? 'photo.prev' : 'photo.next'));
-    b.textContent = dir < 0 ? '‹' : '›';
-    b.addEventListener('click', function (e) {
-      e.preventDefault();
-      go(current() + dir);
-    });
-    return b;
+// 90일차: 네이버 블로그식 - 글 오른쪽에 대표 사진 한 장(정사각형). 여러 장이면 귀퉁이에 "+나머지 장수"
+// (77일차의 큰 사진·넘겨 보기는 되돌림. 글 화면에서는 본문 속 사진이 원래 크기로 보인다)
+function createCardThumb(paths, post) {
+  const box = document.createElement('span');
+  box.className = 'card-thumb';
+  const img = document.createElement('img');
+  img.className = 'post-thumb';
+  img.dataset.imagePath = paths[0]; // 실제 주소는 fillPostImages가 채운다
+  img.alt = paths.length > 1 ? post.title + ' (' + t('photo.count', { n: paths.length }) + ')' : post.title;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  box.append(img);
+  if (paths.length > 1) {
+    const more = document.createElement('span');
+    more.className = 'card-thumb-more';
+    more.setAttribute('aria-hidden', 'true');
+    more.textContent = '+' + (paths.length - 1);
+    box.append(more);
   }
-  const prev = make(-1);
-  const next = make(1);
-  box.append(prev, next, count, dots);
-
-  function current() {
-    return Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-  }
-  function go(i) {
-    i = Math.max(0, Math.min(paths.length - 1, i));
-    track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' });
-  }
-  function paint() {
-    const i = current();
-    count.textContent = (i + 1) + '/' + paths.length;
-    Array.from(dots.children).forEach(function (d, k) { d.classList.toggle('on', k === i); });
-    prev.hidden = i === 0;
-    next.hidden = i === paths.length - 1;
-  }
-  let raf = 0;
-  track.addEventListener('scroll', function () {
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(paint);
-  }, { passive: true });
-  track.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(current() + 1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(current() - 1); }
-  });
-  paint();
   return box;
 }
 
@@ -198,11 +151,11 @@ function renderPostCard(post, showAuthor) {
   text.append(h2, preview);
   main.append(text);
 
-  link.append(main);
-
-  // 77일차: 사진은 카드 위에 크게, 여러 장이면 옆으로 넘겨 보기(대표 사진이 첫 장)
+  // 90일차: 대표 사진은 글 오른쪽에 작게(네이버 블로그식)
   const photos = cardPhotoPaths(post);
-  if (photos.length > 0) article.append(createPhotoCarousel(photos, post));
+  if (photos.length > 0) main.append(createCardThumb(photos, post));
+
+  link.append(main);
   article.append(link);
 
   // 아래 줄: 왼쪽 댓글 수, 오른쪽 해시태그(길면 ... 으로 줄임)
