@@ -24,6 +24,7 @@ Status: in development (closed beta planned for 2027-01-01).
 - Supabase: Auth, Postgres with Row Level Security, Storage
 - GitHub Pages for hosting
 - `supabase-js` is loaded from jsDelivr with a pinned version and Subresource Integrity (SRI)
+- Font: Pretendard (SIL Open Font License 1.1), served from `fonts/pretendard/` in this repository
 
 ## Project layout
 
