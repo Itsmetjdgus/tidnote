@@ -83,6 +83,24 @@
 
   const editId = Number(new URLSearchParams(window.location.search).get('id')) || null;
 
+  // 88일차: 홈 사이드바의 "오늘의 글감"으로 들어왔으면 글쓰기 칸 위에 그 질문을 보여 준다(제목·내용은 비워 둠)
+  const promptNo = Number(new URLSearchParams(window.location.search).get('prompt'));
+  if (!editId && Number.isInteger(promptNo) && promptNo >= 1 && t('prompt.' + promptNo) !== 'prompt.' + promptNo) {
+    const hint = document.createElement('div');
+    hint.className = 'prompt-hint';
+    hint.setAttribute('role', 'note');
+    const q = document.createElement('p');
+    const label = document.createElement('strong');
+    label.textContent = t('side.prompt_title') + ' ';
+    q.append(label, t('prompt.' + promptNo));
+    const sub = document.createElement('p');
+    sub.className = 'prompt-hint-sub';
+    sub.textContent = t('side.prompt_note');
+    hint.append(q, sub);
+    const formEl = document.querySelector('.write-form');
+    if (formEl) formEl.before(hint);
+  }
+
   function updateBadges() {
     const placed = mdPlacedPhotos(contentInput.value);
     photoEls.forEach(function (el, i) {

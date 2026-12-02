@@ -2424,3 +2424,83 @@ a.notif-link { cursor: pointer; }
 .admin-table-wrap:focus-visible { outline: 3px solid #1f3552; outline-offset: 2px; }
 .admin-link { display: inline-flex; align-items: center; min-height: 40px; }
 .admin-card-top a, .admin-reporters a { display: inline-block; padding: 6px 0; }
+
+/* 88일차: PC 홈 오른쪽 사이드바(폭 1100px 이상). 글 목록 폭은 그대로(약 670px) 두고 오른쪽 300px 을 쓴다 */
+.home-side { display: none; }
+@media (min-width: 1100px) {
+  main.home-main {
+    max-width: 1032px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    column-gap: 32px;
+    align-items: start;
+  }
+  main.home-main > * { grid-column: 1; min-width: 0; }
+  main.home-main > .home-side:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    grid-column: 2;
+    grid-row: 1 / span 30;
+    align-self: start;
+    position: sticky;
+    top: 99px;
+  }
+}
+.side-card {
+  padding: 16px;
+  border: 1px solid var(--main-color);
+  border-radius: 12px;
+  background: #fff;
+}
+.side-title { margin: 0 0 8px; font-size: 16px; color: var(--header-text); }
+.side-text { margin: 0 0 12px; color: var(--text-gray); font-size: 14px; line-height: 1.6; }
+.side-bio { margin-top: 8px; overflow-wrap: anywhere; }
+.side-actions { display: flex; gap: 8px; }
+.side-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 1px solid var(--header-text);
+  border-radius: 8px;
+  background: var(--header-text);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.side-btn.secondary { background: #fff; color: var(--header-text); }
+.side-profile .side-btn { margin-top: 12px; width: 100%; box-sizing: border-box; }
+.side-me { display: flex; align-items: center; gap: 12px; color: var(--header-text); text-decoration: none; }
+.side-me:hover .side-me-name { text-decoration: underline; }
+.side-me-info { display: flex; flex-direction: column; min-width: 0; }
+.side-me-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.side-me-count { font-size: 14px; color: var(--text-gray); }
+.side-prompt { background: #fff8e1; border-color: #e0b84a; }
+.side-prompt-text { margin: 0 0 12px; font-size: 17px; line-height: 1.6; color: #3d2f00; word-break: keep-all; }
+.side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.side-all { font-size: 14px; color: var(--link-color); padding: 6px 0; }
+.side-people { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.side-person { display: flex; align-items: center; gap: 8px; }
+.side-person-card { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 8px; color: var(--header-text); text-decoration: none; }
+.side-person-card:hover { background: var(--main-color); }
+.side-person-info { display: flex; flex-direction: column; min-width: 0; }
+.side-person-name, .side-person-reason { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.side-person-reason { font-size: 13px; color: var(--text-gray); }
+.side-person .follow-btn { flex: 0 0 auto; max-width: 116px; padding-left: 12px; padding-right: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 88일차: 글쓰기 화면 위 "오늘의 글감" */
+.prompt-hint {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #e0b84a;
+  border-radius: 10px;
+  background: #fff8e1;
+  color: #3d2f00;
+  line-height: 1.6;
+}
+.prompt-hint p { margin: 0; }
+.prompt-hint .prompt-hint-sub { margin-top: 4px; font-size: 14px; color: #5b4300; }
