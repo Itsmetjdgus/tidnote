@@ -32,7 +32,7 @@ Status: in development (closed beta planned for 2027-01-01).
 | --- | --- |
 | Pages | `index.html` (feed), `post.html`, `write.html`, `author.html` (user blog), `people.html`, `connections.html`, `settings.html`, `login.html`, `forgot.html`, `reset.html`, `report.html`, `help.html`, `terms.html`, `privacy.html`, `404.html` |
 | Shared | `supabase.js` (client), `nav.js` (header, search, account menu, terms version), `i18n.js` (all UI text, `t()`), `style.css` |
-| Features | `feed.js`, `post.js`, `write.js`, `editor.js`, `markdown.js`, `render.js`, `comments.js`, `like.js`, `follow.js`, `block.js`, `report.js`, `profile-header.js`, `avatar.js`, `image.js`, `categories.js`, `settings.js`, … |
+| Features | `feed.js`, `post.js`, `write.js`, `editor.js`, `markdown.js`, `render.js`, `comments.js`, `like.js`, `blog.js` (profile page), `block.js`, `report.js`, `avatar.js`, `image.js`, `categories.js`, `settings.js`, … |
 | Modals | `login-modal.js`, `signup-modal.js`, `consent.js` (loaded only when needed) |
 | Database | `schema.sql` (tables, RLS policies, triggers, functions), `ops.sql` (operator runbook) |
 | Dev checks | `check-i18n.js`, `check-sri.js` (not loaded by the site) |
