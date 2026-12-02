@@ -2498,3 +2498,130 @@ header { min-height: 75px; }
   font-weight: bold;
   line-height: 1.5;
 }
+
+/* 93일차: 블로그(프로필) 화면 - PC 는 왼쪽 프로필 고정 + 오른쪽 글, 폰·태블릿은 인스타식으로 압축해 위아래로 */
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0);
+  white-space: nowrap; border: 0;
+}
+main.blog-main { max-width: 1060px; }
+.blog-side { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; min-width: 0; }
+.blog-posts { min-width: 0; }
+.pcard { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.pcard-cover {
+  height: 96px;
+  border-radius: 13px 13px 0 0;
+  background:
+    radial-gradient(circle at 20% 40%, rgba(255, 255, 255, 0.55) 0 18px, transparent 19px),
+    radial-gradient(circle at 80% 30%, rgba(255, 255, 255, 0.4) 0 26px, transparent 27px),
+    linear-gradient(135deg, #f4ead6 0%, #ead9b8 55%, #e2cfa8 100%);
+}
+.pcard-body { padding: 0 18px 18px; }
+.pcard-editing .pcard-body { padding-top: 18px; }
+.pcard-top { display: flex; align-items: flex-end; gap: 14px; margin-top: -44px; }
+.pcard-top .avatar { width: 88px; height: 88px; font-size: 2rem; border: 4px solid #fff; box-sizing: content-box; }
+.pcard-name { margin: 10px 0 2px; font-size: 22px; overflow-wrap: anywhere; }
+.pcard-bio { margin: 4px 0 8px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pcard-bio-empty { color: var(--text-gray); }
+.pcard-since { margin: 0 0 10px; font-size: 13px; color: var(--text-gray); }
+.pcard-badge-row { margin: 0 0 12px; }
+.pcard-badge { display: inline-block; font-size: 13px; color: var(--text-gray); background: #f6f2ea; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+.pcard-badge a { color: var(--tint-text); padding: 4px 0; }
+.pcard-stats { display: flex; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -18px 14px; }
+.pcard-stats .pcard-stat { flex: 1; text-align: center; padding: 10px 0; }
+.pcard-stats .pcard-stat + .pcard-stat { border-left: 1px solid var(--line); }
+.pcard-stat { color: var(--header-text); text-decoration: none; }
+.pcard-stat strong { display: block; font-size: 19px; }
+.pcard-stat span { font-size: 13px; color: var(--text-gray); }
+a.pcard-stat:hover span { text-decoration: underline; }
+.pcard-stats-inline { display: none; }
+.pcard-actions { display: flex; gap: 8px; align-items: center; }
+.pcard-actions .side-btn { flex: 1; }
+.pcard-actions .state-message { margin: 0; }
+.pcard-menu { flex: 0 0 auto; }
+.pcard-menu .post-menu-btn { width: 44px; height: 40px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; }
+.pcard-requests { display: inline-block; margin-top: 12px; color: var(--tint-text); font-size: 14px; padding: 4px 0; }
+.profile-edit-photo { display: flex; align-items: center; gap: 12px; margin: 6px 0 8px; }
+.profile-edit label { display: block; margin: 12px 0 6px; font-weight: 600; }
+.profile-edit textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: 16px; }
+.profile-edit input[type="file"] { font-size: 14px; max-width: 100%; }
+.profile-edit .pcard-actions { margin-top: 12px; }
+
+/* 글쓰기 기록 */
+.streak-card { padding: 16px 18px; }
+.streak-card h3 { margin: 0 0 4px; font-size: 15px; }
+.streak-summary { margin: 0 0 10px; font-size: 13px; color: var(--text-gray); }
+.streak-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); gap: 3px; justify-content: start; }
+.streak-grid i, .streak-dot { width: 12px; height: 12px; border-radius: 3px; background: #efe9de; display: inline-block; }
+.streak-grid i.future { background: transparent; }
+.streak-grid i.l2, .streak-dot.l2 { background: #dcc59a; }
+.streak-grid i.l3, .streak-dot.l3 { background: #b8935c; }
+.streak-grid i.l4, .streak-dot.l4 { background: #6a4c1c; }
+.streak-legend { display: flex; align-items: center; gap: 3px; margin-top: 8px; font-size: 12px; color: var(--text-gray); }
+.streak-dot { width: 10px; height: 10px; border-radius: 2px; }
+.streak-fold { display: none; }
+
+/* 칩 + 목록/사진 전환 */
+.blog-tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+.blog-tools[hidden] { display: none; }
+.blog-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.blog-chips .chip { font: inherit; font-size: 14px; background: #fff; cursor: pointer; }
+.blog-chips .chip b { font-weight: 600; margin-left: 4px; color: var(--text-gray); }
+.blog-chips .chip.chip-on b { color: var(--tint-text); }
+.view-toggle { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; background: #fff; }
+.view-toggle button { border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--text-gray); padding: 6px 14px; min-height: 34px; cursor: pointer; }
+.view-toggle button.on { background: var(--tint); color: var(--tint-text); font-weight: 600; }
+.photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.photo-grid-item { position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 8px; background: var(--line); }
+.photo-grid-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-grid-more { position: absolute; right: 6px; top: 6px; background: rgba(43, 45, 49, 0.78); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+.photo-grid-title { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; font-size: 12px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blog-grid-note { margin: 10px 0 0; font-size: 14px; color: var(--text-gray); }
+.empty-blog { text-align: center; background: #fff; border: 1px dashed var(--line-strong); border-radius: 14px; padding: 36px 20px; }
+.empty-blog h3 { margin: 0 0 6px; font-size: 19px; }
+.empty-blog > p { margin: 0 0 16px; color: var(--text-gray); line-height: 1.6; }
+.empty-blog .empty-blog-prompt { display: inline-block; color: var(--header-text); background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--tint-line); border-radius: 10px; padding: 10px 14px; text-align: left; }
+.empty-blog-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+@media (min-width: 1100px) {
+  main.blog-main { display: grid; grid-template-columns: 320px minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  .blog-side { position: sticky; top: 99px; }
+}
+
+/* 폰·태블릿: 인스타식 압축 */
+@media (max-width: 1099px) {
+  .pcard-cover { height: 56px; }
+  .pcard-top { margin-top: -30px; align-items: center; }
+  .pcard-top .avatar { width: 72px; height: 72px; font-size: 1.6rem; }
+  .pcard-stats-inline { display: flex; flex: 1; justify-content: space-around; margin-top: 30px; }
+  .pcard-stats-inline .pcard-stat { text-align: center; padding: 4px 6px; }
+  .pcard-stats-inline .pcard-stat strong { font-size: 18px; }
+  .pcard-stats-inline .pcard-stat span { font-size: 12px; }
+  .pcard-stats { display: none; }
+  .pcard-name { margin-top: 8px; font-size: 19px; }
+  .pcard-bio { font-size: 15px; margin-bottom: 4px; }
+  .pcard-since { margin-bottom: 8px; }
+  .streak-fold {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; min-height: 44px; padding: 10px 16px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    font: inherit; font-size: 14px; color: var(--header-text); text-align: left; cursor: pointer;
+  }
+  .streak-fold-toggle { color: var(--tint-text); flex: 0 0 auto; }
+  .streak-card { display: none; }
+  .streak-card.open { display: block; }
+  .streak-card h3 { display: none; }
+  .streak-grid { grid-template-rows: repeat(7, 11px); }
+  .streak-grid i { width: 11px; height: 11px; }
+}
+@media (max-width: 600px) {
+  .blog-tools { flex-direction: column; align-items: stretch; }
+  .blog-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+  .blog-chips .chip { flex: 0 0 auto; }
+  .view-toggle { align-self: flex-start; }
+  .photo-grid { gap: 3px; }
+  .photo-grid-title { display: none; }
+}
