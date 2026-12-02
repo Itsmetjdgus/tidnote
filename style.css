@@ -3,16 +3,24 @@
 }
 
 :root {
-  --main-color: #f3e7cc;     
-  --header-text: #1f3552;
-  --bg-color: #faf6ec;
-  --text-gray: #595959;
-  --link-color: #1f3552;
-  --accent: #b98a4a;
+  /* 89일차: G8 색 - 흰색에 가까운 따뜻한 바탕 + 연한 베이지 포인트. 글자는 진한 회색(남색 없음) */
+  --main-color: #f4ead6;     /* 연한 베이지: 마우스를 올렸을 때 바탕 등 */
+  --header-text: #2b2d31;    /* 제목·닉네임·아이콘 */
+  --bg-color: #fbf9f5;       /* 페이지 바탕 */
+  --text-gray: #686d75;
+  --link-color: #2b2d31;
+  --accent: #dcc59a;         /* 포인트 선 */
+  --tint: #f4ead6;           /* 단추·선택된 칩 바탕 */
+  --tint-text: #6a4c1c;      /* 단추·선택된 칩 글자 */
+  --tint-line: #dcc59a;      /* 단추 테두리 */
+  --line: #ebe5d9;           /* 카드·구분선 */
+  --line-strong: #ddd6c8;    /* 칩·입력칸 테두리 */
+  --focus: #6a4c1c;          /* 키보드 초점 테두리 */
 }
 /* 태그 선택자: 모든 body */
 body {
-  font-family: sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  color: #2b2d31;
   margin: 0;
   background-color: var(--bg-color);
 }
@@ -26,7 +34,7 @@ header {
   justify-content: space-between;
   align-items: center;
   padding: 16px 32px;
-  background-color: var(--main-color);
+  background-color: #fff;
   color: var(--header-text);
 }
 
@@ -99,9 +107,9 @@ footer {
 
 .write-form button {
   padding: 10px;
-  background-color: var(--link-color);
-  color: white;
-  border: none;
+  background-color: var(--tint);
+  color: var(--tint-text);
+  border: 1px solid var(--tint-line);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -142,10 +150,10 @@ footer {
 .post-actions button {
   display: inline-block;
   padding: 8px 14px;
-  border: none;
+  border: 1px solid var(--tint-line);
   border-radius: 4px;
-  background-color: var(--link-color);
-  color: white;
+  background-color: var(--tint);
+  color: var(--tint-text);
   font-size: 14px;
   text-decoration: none;
   cursor: pointer;
@@ -243,10 +251,10 @@ header nav {
 
 .search-form button {
   padding: 8px 16px;
-  border: none;
+  border: 1px solid var(--tint-line);
   border-radius: 4px;
-  background-color: var(--link-color);
-  color: white;
+  background-color: var(--tint);
+  color: var(--tint-text);
   cursor: pointer;
 }
 
@@ -302,10 +310,10 @@ header nav {
 
 .report-form button {
   padding: 8px 14px;
-  border: none;
+  border: 1px solid var(--tint-line);
   border-radius: 4px;
-  background-color: var(--link-color);
-  color: white;
+  background-color: var(--tint);
+  color: var(--tint-text);
   cursor: pointer;
 }
 
@@ -350,10 +358,10 @@ header nav {
 .btn {
   display: inline-block;
   padding: 10px 18px;
-  border: 1px solid var(--link-color);
+  border: 1px solid var(--tint-line);
   border-radius: 6px;
-  background-color: var(--link-color);
-  color: white;
+  background-color: var(--tint);
+  color: var(--tint-text);
   font-size: 16px;
   text-decoration: none;
 }
@@ -374,7 +382,7 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 3px solid #1f3552;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -406,12 +414,12 @@ header h1 {
 }
 
 header {
-  border-bottom: 3px solid var(--accent);
+  border-bottom: 1px solid var(--line);
 }
 
 .badge {
-  background-color: var(--header-text);
-  color: var(--main-color);
+  background-color: var(--tint);
+  color: var(--tint-text);
 }
 
 .option {
@@ -440,10 +448,10 @@ header {
 #privacy-options button {
   margin-top: 8px;
   padding: 10px 16px;
-  border: none;
+  border: 1px solid var(--tint-line);
   border-radius: 4px;
-  background-color: var(--link-color);
-  color: white;
+  background-color: var(--tint);
+  color: var(--tint-text);
   cursor: pointer;
 }
 
@@ -462,10 +470,10 @@ header {
 .follow-btn {
   display: inline-block;
   padding: 8px 18px;
-  border: 1px solid var(--link-color);
+  border: 1px solid var(--tint-line);
   border-radius: 999px;
-  background-color: var(--link-color);
-  color: #fff;
+  background-color: var(--tint);
+  color: var(--tint-text);
   font-size: 15px;
   text-decoration: none;
   cursor: pointer;
@@ -524,8 +532,8 @@ header {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: var(--header-text);
-  color: var(--main-color);
+  background: var(--tint);
+  color: var(--tint-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -560,8 +568,8 @@ header {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--header-text);
-  color: var(--main-color);
+  background: var(--tint);
+  color: var(--tint-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -769,8 +777,8 @@ header {
 .nav-cta {
   padding: 2px 14px;
   border-radius: 999px;
-  background: var(--header-text);
-  color: var(--main-color) !important;
+  background: var(--tint);
+  color: var(--tint-text) !important;
   text-decoration: none;
 }
 .link-button {
@@ -834,9 +842,9 @@ header {
 .chip:hover { background: var(--main-color); }
 .chip[aria-current="page"],
 .chip.chip-on {
-  background: var(--header-text);
-  border-color: var(--header-text);
-  color: #fff;
+  background: var(--tint);
+  border-color: var(--tint-line);
+  color: var(--tint-text);
 }
 .write-form select {
   padding: 8px;
@@ -902,19 +910,19 @@ header nav > * {
   max-width: 560px;
   overflow: hidden;
   background: white;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--line-strong);
   border-radius: 999px;
 }
 
 /* 50일차: 검색창은 어디를 눌러도 테두리 색만 진하게. 두꺼운 바깥 테두리는 키보드(Tab)로 돋보기 단추에 들어왔을 때만 */
 /* 57일차: 마우스·손가락으로 눌렀을 때는 테두리 색을 바꾸지 않는다(남색이 파랗게 보인다는 의견). 금색을 조금 진하게만 */
 .header-search:focus-within {
-  border-color: #9a6f33;
+  border-color: #c9a873;
   box-shadow: none;
 }
 
 .header-search:has(button:focus-visible) {
-  outline: 3px solid var(--header-text);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -932,7 +940,7 @@ header nav > * {
   flex: none;
   max-width: 8em;
   padding: 8px 6px 8px 14px;
-  border-right: 1px solid #e5dccb;
+  border-right: 1px solid var(--line);
   cursor: pointer;
 }
 
@@ -1619,7 +1627,7 @@ article.post[data-post-id] .card-meta { padding-right: 44px; }
   padding: 12px 18px;
   transform: translateX(-50%);
   border-radius: 10px;
-  background: var(--header-text);
+  background: #2b2d31;
   color: white;
   font-size: 15px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
@@ -1669,13 +1677,13 @@ article.post[data-post-id] .card-meta { padding-right: 44px; }
   margin: 0;
 }
 .cat-chip.on {
-  background: var(--header-text);
-  border-color: var(--header-text);
-  color: #fff;
+  background: var(--tint);
+  border-color: var(--tint-line);
+  color: var(--tint-text);
 }
 .cat-chip.on::before { content: "✓"; margin-right: 6px; }
 .cat-chip:has(input:focus-visible) {
-  outline: 3px solid var(--header-text);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 .write-actions {
@@ -1759,9 +1767,9 @@ article.post[data-post-id] .card-meta { padding-right: 44px; }
 }
 .write-form .editor-toolbar button.on,
 .write-form .editor-toolbar button[aria-pressed="true"] {
-  background: var(--header-text);
-  border-color: var(--header-text);
-  color: #fff;
+  background: var(--tint);
+  border-color: var(--tint-line);
+  color: var(--tint-text);
 }
 .rich-editor {
   position: relative;
@@ -1863,10 +1871,10 @@ article.post[data-post-id] .card-meta { padding-right: 44px; }
 #export-btn {
   min-height: 44px;
   padding: 10px 18px;
-  border: none;
+  border: 1px solid var(--tint-line);
   border-radius: 6px;
-  background: var(--link-color);
-  color: white;
+  background: var(--tint);
+  color: var(--tint-text);
   font: inherit;
   cursor: pointer;
 }
@@ -2000,10 +2008,10 @@ article.post[data-post-id] .card-meta { padding-right: 44px; }
 .notif-actions button {
   min-height: 40px;
   padding: 6px 14px;
-  border: 1px solid var(--header-text);
+  border: 1px solid var(--tint-line);
   border-radius: 6px;
-  background: var(--header-text);
-  color: white;
+  background: var(--tint);
+  color: var(--tint-text);
   font: inherit;
   font-size: 14px;
   cursor: pointer;
@@ -2136,10 +2144,10 @@ header h1 .app-back {
   min-height: 44px;
   margin: 4px 0 12px;
   padding: 8px 18px;
-  border: none;
+  border: 1px solid var(--tint-line);
   border-radius: 6px;
-  background: var(--link-color);
-  color: #fff;
+  background: var(--tint);
+  color: var(--tint-text);
   font: inherit;
   cursor: pointer;
 }
@@ -2325,10 +2333,10 @@ a.notif-link { cursor: pointer; }
 .admin-main button {
   min-height: 40px;
   padding: 6px 14px;
-  border: 1px solid var(--header-text);
+  border: 1px solid var(--tint-line);
   border-radius: 6px;
-  background: var(--header-text);
-  color: #fff;
+  background: var(--tint);
+  color: var(--tint-text);
   font: inherit;
   font-size: 15px;
   cursor: pointer;
@@ -2336,7 +2344,7 @@ a.notif-link { cursor: pointer; }
 .admin-main button.secondary { background: #fff; color: var(--header-text); }
 .admin-main button.danger { background: #b91c1c; border-color: #b91c1c; color: #fff; }
 .admin-main button.chip { min-height: 36px; border-radius: 999px; border-color: var(--accent); background: #fff; color: var(--header-text); }
-.admin-main button.chip.chip-on { background: var(--header-text); border-color: var(--header-text); color: #fff; }
+.admin-main button.chip.chip-on { background: var(--tint); border-color: var(--tint-line); color: var(--tint-text); }
 .admin-main button:disabled { opacity: 0.6; cursor: default; }
 .admin-main input, .admin-main textarea {
   width: 100%;
@@ -2421,7 +2429,7 @@ a.notif-link { cursor: pointer; }
 .admin-secret code { word-break: break-all; }
 .admin-code-form input { max-width: 200px; letter-spacing: 4px; }
 .admin-code-form button { margin-top: 10px; }
-.admin-table-wrap:focus-visible { outline: 3px solid #1f3552; outline-offset: 2px; }
+.admin-table-wrap:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .admin-link { display: inline-flex; align-items: center; min-height: 40px; }
 .admin-card-top a, .admin-reporters a { display: inline-block; padding: 6px 0; }
 
@@ -2463,10 +2471,10 @@ a.notif-link { cursor: pointer; }
   justify-content: center;
   min-height: 40px;
   padding: 6px 16px;
-  border: 1px solid var(--header-text);
+  border: 1px solid var(--tint-line);
   border-radius: 8px;
-  background: var(--header-text);
-  color: #fff;
+  background: var(--tint);
+  color: var(--tint-text);
   font: inherit;
   font-size: 15px;
   text-decoration: none;
@@ -2504,3 +2512,53 @@ a.notif-link { cursor: pointer; }
 }
 .prompt-hint p { margin: 0; }
 .prompt-hint .prompt-hint-sub { margin-top: 4px; font-size: 14px; color: #5b4300; }
+
+/* 89일차: G8 색 정리 - 흰 카드에 옅은 테두리, 안내 띠·글감은 흰 바탕 + 왼쪽 베이지 선, 칩은 옅은 회색 테두리 */
+.post { border: 1px solid var(--line); }
+.side-card { border-color: var(--line); }
+.tabs { border-bottom-color: var(--line); }
+.tabs a.active,
+.tabs a[aria-current="page"] { color: var(--header-text); border-bottom-color: #c9a873; }
+.chip { border-color: var(--line-strong); }
+.chip:hover { background: #f6f2ea; }
+.chip[aria-current="page"]:hover,
+.chip.chip-on:hover { background: var(--tint); }
+.badge { color: var(--tint-text); background-color: var(--tint); }
+.home-note {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tint-line);
+  color: var(--header-text);
+}
+.home-note .badge { border: 1px solid var(--tint-line); }
+.site-notice,
+.prompt-hint,
+.side-prompt,
+.mod-review-note {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tint-line);
+  color: var(--header-text);
+}
+.side-prompt-text { color: var(--header-text); }
+.prompt-hint .prompt-hint-sub { color: var(--text-gray); }
+.write-form button:disabled,
+.follow-btn:disabled,
+.side-btn:disabled { opacity: 0.6; }
+.follow-btn.secondary,
+.admin-main button.secondary,
+.side-btn.secondary { background: #fff; color: var(--header-text); border-color: var(--line-strong); }
+.admin-main button.danger { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.admin-main button.chip { border-color: var(--line-strong); }
+.admin-quote, .admin-text { background: var(--bg-color); border-left-color: var(--tint-line); }
+.notice a,
+.state-message a { color: var(--tint-text); }
+.cat-chip { border-color: var(--line-strong); }
+.cat-chip.on { border-color: var(--tint-line); }
+
+/* 89일차: 새 글꼴(Pretendard)은 기본 줄 간격이 좁아서, 헤더 높이(PC 75px · 폰 120px)와 바닥글 링크 누르는 높이(44px)를 직접 고정 */
+header { min-height: 75px; }
+@media (max-width: 600px) {
+  header { min-height: 120px; }
+  .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+}
