@@ -2661,3 +2661,37 @@ a.pcard-stat:hover span { text-decoration: underline; }
   .intro-hero { padding: 26px 20px 22px; }
   .intro-actions .side-btn { flex: 1 1 auto; min-width: 0; }
 }
+
+/* 95일차: 내 블로그 카테고리 - 글쓰기 칸, 블로그 칩 옆 [카테고리 관리], 관리 창 */
+.blog-category-field[hidden] { display: none; }
+.blog-category-field { display: flex; flex-direction: column; gap: 6px; }
+.blog-category-field select {
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 16px;
+  max-width: 320px;
+}
+.blog-category-field .field-hint { margin: 0; }
+.blogcat-manage-btn { border-style: dashed !important; color: var(--tint-text) !important; }
+.blogcat-modal { max-width: 520px; text-align: left; }
+.blogcat-modal h2 { margin: 0 0 6px; }
+.blogcat-list { list-style: none; margin: 14px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.blogcat-row { display: flex; align-items: center; gap: 6px; }
+.blogcat-row input { flex: 1 1 auto; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: 16px; background: #fff; }
+.blogcat-n { flex: 0 0 auto; font-size: 13px; color: var(--text-gray); min-width: 42px; text-align: right; }
+.blogcat-row .side-btn { flex: 0 0 auto; min-height: 40px; padding: 4px 10px; }
+.blogcat-row .side-btn:disabled { opacity: 0.35; }
+.blogcat-count { margin: 0 0 10px; font-size: 13px; color: var(--text-gray); text-align: right; }
+.blogcat-add label { display: block; margin: 0 0 6px; font-weight: 600; }
+.blogcat-add[hidden] { display: none; }
+.blogcat-add-line { display: flex; gap: 8px; }
+.blogcat-add-line input { flex: 1 1 auto; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: 16px; background: #fff; }
+.blogcat-done { width: 100%; margin-top: 12px; }
+@media (max-width: 480px) {
+  .blogcat-n { display: none; }
+  .blogcat-row .side-btn { padding: 4px 8px; }
+}
+.blogcat-add-line .side-btn, .blogcat-row .side-btn { white-space: nowrap; flex: 0 0 auto; }
