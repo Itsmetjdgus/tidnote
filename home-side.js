@@ -1,5 +1,5 @@
 // 88일차: PC 홈 화면 오른쪽 사이드바(폭 1100px 이상에서만). DB 변경 없이 있는 기능만 쓴다.
-//   ① 내 프로필 카드 + [글쓰기]  (로그아웃: Tidnote 소개 + [가입하기] [로그인])
+//   ① 내 프로필 카드 + [글쓰기]  (로그아웃: 없음 - 94일차부터 홈 맨 위 소개 칸이 대신함)
 //   ② 오늘의 글감: 한국 날짜 기준으로 날마다 바뀌는 질문 → write.html?prompt=N
 //   ③ 회원님을 위한 추천 5명 + [팔로우] (82일차 get_suggested_people), 모두 보기 → 사람 찾기
 // 폰·태블릿 폭에서는 만들지도, 불러오지도 않는다(요청 낭비 방지). 창을 넓히면 그때 만든다.
@@ -44,17 +44,9 @@ function todayPromptNumber() {
 
   // ① 내 프로필 카드
   async function renderProfile(box, session) {
+    // 94일차: 로그아웃이면 홈 맨 위 소개 칸에 가입·로그인이 있으므로 사이드바 카드는 만들지 않는다
     if (!session) {
-      box.append(el('h2', 'side-title', 'Tidnote'), el('p', 'side-text', t('side.intro')));
-      const row = el('div', 'side-actions');
-      const signup = el('button', 'side-btn', t('side.signup'));
-      signup.type = 'button';
-      signup.addEventListener('click', function () { openSignup(); });
-      const login = el('button', 'side-btn secondary', t('side.login'));
-      login.type = 'button';
-      login.addEventListener('click', function () { openLogin(); });
-      row.append(signup, login);
-      box.append(row);
+      box.remove();
       return;
     }
     const me = session.user.id;

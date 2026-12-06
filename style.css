@@ -2625,3 +2625,39 @@ a.pcard-stat:hover span { text-decoration: underline; }
   .photo-grid { gap: 3px; }
   .photo-grid-title { display: none; }
 }
+
+/* 94일차: 홈 맨 위 소개 칸(로그아웃) + 환영 한 줄(로그인) */
+.intro-hero {
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 18px;
+  padding: 34px 28px 28px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.intro-hero[hidden] { display: none; }
+.intro-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 88% 18%, rgba(244, 234, 214, 0.9) 0 70px, transparent 71px),
+    radial-gradient(circle at 76% 70%, rgba(244, 234, 214, 0.6) 0 40px, transparent 41px);
+  pointer-events: none;
+}
+.intro-hero > * { position: relative; }
+.intro-logo { display: block; width: 56px; height: 56px; border-radius: 12px; }
+.intro-title { margin: 14px 0 8px; font-size: clamp(24px, 4vw, 32px); line-height: 1.35; word-break: keep-all; }
+.intro-desc { margin: 0 0 20px; max-width: 460px; color: var(--text-gray); font-size: 16px; line-height: 1.7; word-break: keep-all; }
+.intro-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.intro-actions .side-btn { min-width: 120px; }
+#intro-signup { min-width: 140px; }
+.intro-beta { margin: 14px 0 0; font-size: 13px; color: var(--text-gray); }
+.intro-beta .badge { margin: 0 6px 0 0; padding: 1px 8px; font-size: 12px; }
+.home-note[hidden] { display: none; }
+.home-welcome-write { margin-left: 6px; color: var(--tint-text); white-space: nowrap; }
+@media (max-width: 600px) {
+  .intro-hero { padding: 26px 20px 22px; }
+  .intro-actions .side-btn { flex: 1 1 auto; min-width: 0; }
+}
