@@ -2888,3 +2888,121 @@ as $$
 $$;
 
 notify pgrst, 'reload schema';
+
+-- 95일차 (2026-12-06): 내가 만드는 블로그 카테고리(네이버 블로그식)
+-- 실행 순서: 이 블록 전체 실행 → 확인 SQL → 코드 병합(푸시)
+-- 홈 피드는 지금처럼 공용 카테고리 9개(categories)로 찾고, 내 블로그 안에서는 내가 만든 카테고리로 정리한다.
+-- 글 하나에 내 카테고리 하나(없으면 "미분류"), 하위 카테고리·비공개 카테고리 없음, 한 사람 최대 30개, 이름 1~20자.
+-- 카테고리를 지우면 그 안의 글은 지워지지 않고 미분류가 된다. 계정을 지우면 카테고리도 함께 지워진다.
+
+-- 1) 카테고리 표
+create table if not exists blog_categories (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references profiles(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 20),
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists blog_categories_user_name_idx on blog_categories (user_id, lower(name));
+create index if not exists blog_categories_user_sort_idx on blog_categories (user_id, sort_order, id);
+
+alter table blog_categories enable row level security;
+
+-- 읽기: 그 사람의 글을 볼 수 있는 사람만(비공개 계정·차단·정지 규칙이 글과 같다)
+drop policy if exists "read blog categories of viewable authors" on blog_categories;
+create policy "read blog categories of viewable authors"
+  on blog_categories for select
+  using (public.can_view_author(user_id));
+drop policy if exists "users add own blog categories" on blog_categories;
+create policy "users add own blog categories"
+  on blog_categories for insert to authenticated
+  with check (auth.uid() = user_id and not public.is_suspended(auth.uid()));
+drop policy if exists "users edit own blog categories" on blog_categories;
+create policy "users edit own blog categories"
+  on blog_categories for update to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "users delete own blog categories" on blog_categories;
+create policy "users delete own blog categories"
+  on blog_categories for delete to authenticated
+  using (auth.uid() = user_id);
+revoke all on blog_categories from anon;
+grant select on blog_categories to anon;
+
+-- 이름 앞뒤 공백 정리, 30개 제한, 만든 사람·시각 바꾸지 못하게
+create or replace function public.prepare_blog_category()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.name := btrim(regexp_replace(new.name, '\s+', ' ', 'g'));
+  if char_length(new.name) = 0 then
+    raise exception 'Category name required';
+  end if;
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    if (select count(*) from public.blog_categories where user_id = new.user_id) >= 30 then
+      raise exception 'Category limit exceeded';
+    end if;
+  else
+    new.user_id := old.user_id;
+    new.created_at := old.created_at;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists prepare_blog_category_trigger on public.blog_categories;
+create trigger prepare_blog_category_trigger
+  before insert or update on public.blog_categories
+  for each row execute function public.prepare_blog_category();
+
+-- 2) 글·임시저장에 내 카테고리 칸(없으면 미분류). 카테고리를 지우면 비워진다
+alter table posts add column if not exists blog_category_id bigint references blog_categories(id) on delete set null;
+create index if not exists posts_blog_category_idx on posts (blog_category_id);
+alter table post_drafts add column if not exists blog_category_id bigint references blog_categories(id) on delete set null;
+
+-- 글쓴이 본인의 카테고리만 고를 수 있다(남의 카테고리 번호를 넣지 못하게)
+create or replace function public.validate_post_blog_category()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.blog_category_id is not null
+     and not exists (select 1 from public.blog_categories c where c.id = new.blog_category_id and c.user_id = new.author_id) then
+    raise exception 'Invalid blog category';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists validate_post_blog_category_trigger on public.posts;
+create trigger validate_post_blog_category_trigger
+  before insert or update of blog_category_id on public.posts
+  for each row execute function public.validate_post_blog_category();
+
+create or replace function public.validate_draft_blog_category()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.blog_category_id is not null
+     and not exists (select 1 from public.blog_categories c where c.id = new.blog_category_id and c.user_id = new.user_id) then
+    raise exception 'Invalid blog category';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists validate_draft_blog_category_trigger on public.post_drafts;
+create trigger validate_draft_blog_category_trigger
+  before insert or update of blog_category_id on public.post_drafts
+  for each row execute function public.validate_draft_blog_category();
+
+revoke all on function public.prepare_blog_category() from public, anon, authenticated;
+revoke all on function public.validate_post_blog_category() from public, anon, authenticated;
+revoke all on function public.validate_draft_blog_category() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';

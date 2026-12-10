@@ -72,12 +72,26 @@
   }
   let posts = [];
   let postsError = null;
-  jobs.push(db.from('posts')
-    .select('id, title, content, created_at, image_path, images, category, categories, tags, comments(count)')
-    .eq('author_id', profile.id)
-    .order('created_at', { ascending: false })
-    .then(function (r) { posts = r.data || []; postsError = r.error; }));
+  const POST_COLS = 'id, title, content, created_at, image_path, images, category, categories, tags, comments(count)';
+  function loadPosts(cols) {
+    return db.from('posts').select(cols).eq('author_id', profile.id).order('created_at', { ascending: false });
+  }
+  // 95일차: 내 블로그 카테고리. 표·열이 아직 없으면(SQL 실행 전) 예전처럼 공용 카테고리 칩만
+  let blogCats = [];
+  let blogCatsReady = false;
+  async function loadBlogCats() {
+    const { data, error } = await db.from('blog_categories').select('id, name, sort_order').eq('user_id', profile.id).order('sort_order').order('id');
+    blogCatsReady = !error;
+    blogCats = error ? [] : (data || []);
+  }
+  jobs.push(loadPosts(POST_COLS + ', blog_category_id').then(async function (r) {
+    if (r.error && /blog_category/.test(r.error.message || '')) r = await loadPosts(POST_COLS);
+    posts = r.data || [];
+    postsError = r.error;
+  }));
+  jobs.push(loadBlogCats());
   await Promise.all(jobs);
+  const startCat = new URLSearchParams(window.location.search).get('bcat');
 
   let suspended = false;
   if (posts.length === 0) {
@@ -439,14 +453,37 @@
   }
 
   // ---------- 글 목록: 칩 + 목록/사진 ----------
-  let activeCat = 'all';
+  let activeCat = startCat ? 'bc:' + startCat : 'all';
   let view = 'list';
   function filtered() {
     if (activeCat === 'all') return posts;
+    if (activeCat === 'none') return posts.filter(function (p) { return !p.blog_category_id; });
+    if (activeCat.indexOf('bc:') === 0) {
+      const id = Number(activeCat.slice(3));
+      return posts.filter(function (p) { return p.blog_category_id === id; });
+    }
     return posts.filter(function (p) { return postCategories(p).indexOf(activeCat) !== -1; });
   }
-  // 칩 목록: [{ key, label, count }]. 95일차에 "내가 만든 카테고리"로 바꿀 자리
+  // 칩 목록: [{ key, label, count }]
+  // 95일차: 내가 만든 카테고리가 있으면 그것(+ 미분류), 없으면 공용 카테고리. 남의 블로그에서는 글이 있는 카테고리만
   function buildChips() {
+    if (blogCats.length > 0) {
+      const countBy = {};
+      let none = 0;
+      posts.forEach(function (p) {
+        if (p.blog_category_id) countBy[p.blog_category_id] = (countBy[p.blog_category_id] || 0) + 1;
+        else none++;
+      });
+      const out = [{ key: 'all', label: t('blog.all'), count: posts.length }];
+      blogCats.forEach(function (c) {
+        if (isMine || countBy[c.id]) out.push({ key: 'bc:' + c.id, label: c.name, count: countBy[c.id] || 0 });
+      });
+      if (none > 0) out.push({ key: 'none', label: t('blogcat.none'), count: none });
+      return out;
+    }
+    return buildGlobalChips();
+  }
+  function buildGlobalChips() {
     const countBy = {};
     posts.forEach(function (p) {
       postCategories(p).forEach(function (c) { countBy[c] = (countBy[c] || 0) + 1; });
@@ -459,11 +496,13 @@
   }
   function renderTools() {
     tools.replaceChildren();
-    if (posts.length === 0) {
+    if (posts.length === 0 && !(isMine && blogCatsReady)) {
       tools.hidden = true;
       return;
     }
     tools.hidden = false;
+    const chipKeys = buildChips().map(function (c) { return c.key; });
+    if (chipKeys.indexOf(activeCat) === -1) activeCat = 'all';
     const chips = el('div', 'blog-chips');
     chips.setAttribute('role', 'group');
     chips.setAttribute('aria-label', t('blog.chips_label'));
@@ -479,6 +518,13 @@
       });
       chips.append(b);
     });
+    // 95일차: 내 블로그에서만 [카테고리 관리]
+    if (isMine && blogCatsReady) {
+      const manage = el('button', 'chip blogcat-manage-btn', '⚙ ' + t('blogcat.manage'));
+      manage.type = 'button';
+      manage.addEventListener('click', openManager);
+      chips.append(manage);
+    }
     tools.append(chips);
 
     const hasPhotos = posts.some(function (p) { return cardPhotoPaths(p).length > 0; });
@@ -568,6 +614,148 @@
     items.forEach(function (p) { list.append(renderPostCard(p, false)); });
     fillPostImages(list);
     if (typeof fillLikes === 'function') fillLikes(list);
+  }
+
+  // ---------- 95일차: 카테고리 관리 창 (추가·이름 바꾸기·순서·삭제) ----------
+  function catError(error) {
+    const msg = error && error.message ? error.message : '';
+    return t(error && error.code === '23505' ? 'blogcat.err_dup' : /limit/i.test(msg) ? 'blogcat.err_limit' : /required/i.test(msg) ? 'blogcat.err_empty' : 'blogcat.err_failed');
+  }
+  function openManager() {
+    const previous = document.activeElement;
+    const overlay = el('div', 'modal-overlay');
+    overlay.id = 'blogcat-modal';
+    const dialog = el('div', 'modal blogcat-modal');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'blogcat-title');
+    const close = el('button', 'modal-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', t('common.close'));
+    const title = el('h2', null, t('blogcat.manage'));
+    title.id = 'blogcat-title';
+    const desc = el('p', 'modal-sub', t('blogcat.manage_desc'));
+    const status = el('p', 'form-message');
+    status.setAttribute('role', 'status');
+    const listBox = el('ul', 'blogcat-list');
+    const count = el('p', 'blogcat-count');
+
+    function done() {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+      renderTools();
+      renderPosts();
+      if (previous && previous.focus) previous.focus();
+    }
+    function onKey(e) { if (e.key === 'Escape') done(); }
+
+    async function refresh(text) {
+      await loadBlogCats();
+      paint();
+      status.textContent = text || '';
+    }
+    async function move(i, dir) {
+      const order = blogCats.slice();
+      const j = i + dir;
+      if (j < 0 || j >= order.length) return;
+      const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+      const jobs = [];
+      order.forEach(function (c, k) {
+        if (c.sort_order !== k + 1) jobs.push(db.from('blog_categories').update({ sort_order: k + 1 }).eq('id', c.id));
+      });
+      const results = await Promise.all(jobs);
+      const bad = results.filter(function (r) { return r.error; })[0];
+      await refresh(bad ? catError(bad.error) : t('blogcat.saved'));
+      const btn = listBox.querySelectorAll('.blogcat-row')[j];
+      if (btn) (btn.querySelector(dir < 0 ? '.blogcat-up' : '.blogcat-down') || btn.querySelector('input')).focus();
+    }
+    function paint() {
+      listBox.replaceChildren();
+      if (blogCats.length === 0) listBox.append(el('li', 'state-message', t('blogcat.empty')));
+      blogCats.forEach(function (c, i) {
+        const li = el('li', 'blogcat-row');
+        const input = el('input');
+        input.type = 'text';
+        input.maxLength = 20;
+        input.value = c.name;
+        input.setAttribute('aria-label', t('blogcat.rename_label', { name: c.name }));
+        input.addEventListener('change', async function () {
+          const name = input.value.trim();
+          if (!name || name === c.name) { input.value = c.name; return; }
+          const { error } = await db.from('blog_categories').update({ name: name }).eq('id', c.id);
+          if (error) { input.value = c.name; status.textContent = catError(error); return; }
+          await refresh(t('blogcat.saved'));
+        });
+        const n = posts.filter(function (p) { return p.blog_category_id === c.id; }).length;
+        const meta = el('span', 'blogcat-n', t('blogcat.post_count', { n: n }));
+        const up = el('button', 'blogcat-up side-btn secondary', '↑');
+        up.type = 'button';
+        up.disabled = i === 0;
+        up.setAttribute('aria-label', t('blogcat.up', { name: c.name }));
+        up.addEventListener('click', function () { move(i, -1); });
+        const down = el('button', 'blogcat-down side-btn secondary', '↓');
+        down.type = 'button';
+        down.disabled = i === blogCats.length - 1;
+        down.setAttribute('aria-label', t('blogcat.down', { name: c.name }));
+        down.addEventListener('click', function () { move(i, 1); });
+        const del = el('button', 'blogcat-del side-btn secondary', t('blogcat.delete'));
+        del.type = 'button';
+        del.setAttribute('aria-label', t('blogcat.delete') + ': ' + c.name);
+        del.addEventListener('click', async function () {
+          if (!confirm(t('blogcat.confirm_delete', { name: c.name }))) return;
+          const { error } = await db.from('blog_categories').delete().eq('id', c.id);
+          if (error) { status.textContent = catError(error); return; }
+          posts.forEach(function (p) { if (p.blog_category_id === c.id) p.blog_category_id = null; });
+          if (activeCat === 'bc:' + c.id) activeCat = 'all';
+          await refresh(t('blogcat.deleted', { name: c.name }));
+          addInput.focus();
+        });
+        li.append(input, meta, up, down, del);
+        listBox.append(li);
+      });
+      count.textContent = t('blogcat.count', { n: blogCats.length });
+      addRow.hidden = blogCats.length >= 30;
+    }
+
+    const addRow = el('form', 'blogcat-add');
+    const addLabel = el('label', null, t('blogcat.add_label'));
+    addLabel.htmlFor = 'blogcat-new';
+    const addInput = el('input');
+    addInput.id = 'blogcat-new';
+    addInput.type = 'text';
+    addInput.maxLength = 20;
+    addInput.placeholder = t('blogcat.add_ph');
+    const addBtn = el('button', 'side-btn', t('blogcat.add'));
+    addBtn.type = 'submit';
+    const addLine = el('div', 'blogcat-add-line');
+    addLine.append(addInput, addBtn);
+    addRow.append(addLabel, addLine);
+    addRow.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const name = addInput.value.trim();
+      if (!name) { addInput.focus(); return; }
+      addBtn.disabled = true;
+      const { error } = await db.from('blog_categories').insert({ name: name, sort_order: blogCats.length + 1 });
+      addBtn.disabled = false;
+      if (error) { status.textContent = catError(error); addInput.focus(); return; }
+      addInput.value = '';
+      await refresh(t('blogcat.added', { name: name }));
+      addInput.focus();
+    });
+
+    const finish = el('button', 'side-btn secondary blogcat-done', t('blogcat.done'));
+    finish.type = 'button';
+    finish.addEventListener('click', done);
+    close.addEventListener('click', done);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) done(); });
+    dialog.append(close, title, desc, listBox, count, addRow, status, finish);
+    overlay.append(dialog);
+    document.body.append(overlay);
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey);
+    paint();
+    addInput.focus();
   }
 
   renderCard();
