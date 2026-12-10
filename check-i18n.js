@@ -61,7 +61,7 @@ report('코드에서 쓰는데 사전에 없는 키',
 
 // 3) 약관·개인정보·신고·도움말: 영어/한국어 본문의 구조가 같은가
 (function () {
-  const pages = ['terms.html', 'privacy.html', 'report.html', 'help.html'];
+  const pages = ['terms.html', 'privacy.html', 'report.html', 'help.html', 'policy.html', 'rights.html'];
   function block(html, lang) {
     const start = html.indexOf('<div data-lang="' + lang + '"');
     if (start === -1) return null;
@@ -144,7 +144,7 @@ report('코드에서 쓰는데 사전에 없는 키',
 
 // 5) HTML: 제목(<title>)과 화면 문구에 data-i18n 이 빠진 곳
 (function () {
-  const legal = ['terms.html', 'privacy.html', 'report.html', 'help.html'];
+  const legal = ['terms.html', 'privacy.html', 'report.html', 'help.html', 'policy.html', 'rights.html'];
   const titleFree = ['index.html', 'post.html', 'author.html']; // 제목이 고정이거나 JS가 정함
   const allow = ['Tidnote', '한국어', 'English'];
   const list = [];
