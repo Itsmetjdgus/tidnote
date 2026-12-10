@@ -26,7 +26,45 @@ const MD_INLINE = new RegExp([
   '\\*\\*(\\S(?:.{0,300}?\\S)?)\\*\\*',                                  // 4: **굵게**
   '~~(\\S(?:.{0,300}?\\S)?)~~',                                          // 5: ~~취소선~~
   '\\*([^\\s*](?:[^*\\n]{0,300}?[^\\s*])?)\\*',                          // 6: *기울임*
+  '\\{\\{([a-z][a-z\\- ]{0,40})\\|([^\\n]{1,300}?)\\}\\}',                      // 7,8: {{red lg|글자}} (100일차: 색·형광펜·크기·밑줄)
 ].join('|'), 'g');
+
+// 100일차: 글자 꾸미기. 정해진 이름만 쓴다(임의의 색·크기·CSS는 받지 않음 → 안전). 종류마다 하나씩만
+const MD_FX = {
+  red: ['color', 'md-c-red'], orange: ['color', 'md-c-orange'], green: ['color', 'md-c-green'],
+  blue: ['color', 'md-c-blue'], purple: ['color', 'md-c-purple'], gray: ['color', 'md-c-gray'],
+  hl: ['hl', 'md-hl-yellow'], 'hl-green': ['hl', 'md-hl-green'], 'hl-pink': ['hl', 'md-hl-pink'], 'hl-blue': ['hl', 'md-hl-blue'],
+  sm: ['size', 'md-size-sm'], lg: ['size', 'md-size-lg'], xl: ['size', 'md-size-xl'],
+  u: ['u', 'md-u'],
+};
+const MD_FX_ORDER = ['size', 'color', 'hl', 'u'];
+
+// "red lg" → ['lg','red'] (종류 순서로 정리). 모르는 이름이 있거나 같은 종류가 둘이면 null
+function mdFxKeys(str) {
+  const words = String(str || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 4) return null;
+  const byKind = {};
+  for (let i = 0; i < words.length; i++) {
+    const def = MD_FX[words[i]];
+    if (!def || byKind[def[0]]) return null;
+    byKind[def[0]] = words[i];
+  }
+  return MD_FX_ORDER.filter(function (k) { return byKind[k]; }).map(function (k) { return byKind[k]; });
+}
+function mdFxClasses(keys) {
+  return ['md-fx'].concat(keys.map(function (k) { return MD_FX[k][1]; })).join(' ');
+}
+
+// 줄 정렬: 줄 맨 앞(제목은 ## 뒤)에 {{center}} 또는 {{right}}
+const MD_ALIGN = /^\{\{(center|right)\}\}[ \t]?(.*)$/;
+
+// 번역문처럼 기호가 깨졌을 수 있는 글: 꾸미기 기호를 모두 벗기고 글자만 남긴다
+function mdStripFx(text) {
+  return String(text)
+    .replace(/^(#{2,3}[ \t]+)?\{\{[^{}|\n]{1,20}\}\}[ \t]?/gm, '$1')
+    .replace(/\{\{[^{}|\n]{1,40}\|/g, '')
+    .replace(/\}\}/g, '');
+}
 
 function mdInline(text, depth) {
   const out = [];
@@ -64,9 +102,19 @@ function mdInline(text, depth) {
     } else if (m[5] !== undefined) {
       el = document.createElement('del');
       mdInline(m[5], depth + 1).forEach(function (n) { el.append(n); });
-    } else {
+    } else if (m[6] !== undefined) {
       el = document.createElement('em');
       mdInline(m[6], depth + 1).forEach(function (n) { el.append(n); });
+    } else {
+      const keys = mdFxKeys(m[7]);
+      if (keys) {
+        el = document.createElement('span');
+        el.className = mdFxClasses(keys);
+        el.dataset.md = keys.join(' ');
+        mdInline(m[8], depth + 1).forEach(function (n) { el.append(n); });
+      } else {
+        out.push(document.createTextNode(m[0]));
+      }
     }
     if (el) out.push(el);
     last = m.index + m[0].length;
@@ -87,7 +135,7 @@ const MD_OLI = /^(\d{1,3})\.[ \t]+(\S.*)$/;
 const MD_PHOTO = /^\[(?:사진|photo)(\d{1,2})\][ \t]*$/i; // 사진 자리: 줄 전체가 [사진1] (영어 화면에서는 [photo1])
 
 function mdIsBlockLine(line) {
-  return MD_PHOTO.test(line) || MD_HR.test(line) || MD_HEAD.test(line) || MD_QUOTE.test(line) || MD_ULI.test(line) || MD_OLI.test(line);
+  return MD_ALIGN.test(line) || MD_PHOTO.test(line) || MD_HR.test(line) || MD_HEAD.test(line) || MD_QUOTE.test(line) || MD_ULI.test(line) || MD_OLI.test(line);
 }
 
 // 사진 자리 [사진N] -> 사진 칸. images[N-1] 은 { path } (저장소 경로, 나중에 fillPostImages가 주소를 채움)
@@ -142,8 +190,17 @@ function renderMarkdown(text, images) {
     } else if ((m = MD_HEAD.exec(line))) {
       const h = document.createElement(m[1].length === 2 ? 'h3' : 'h4');
       h.className = m[1].length === 2 ? 'md-h' : 'md-sub';
-      mdAppendInline(h, m[2]);
+      const al = MD_ALIGN.exec(m[2]);
+      if (al) h.classList.add('md-align-' + al[1]);
+      mdAppendInline(h, al ? al[2] : m[2]);
       frag.append(h);
+      i++;
+    } else if ((m = MD_ALIGN.exec(line))) {
+      const p = document.createElement('p');
+      p.className = 'md-p md-align-' + m[1];
+      if (m[2].trim() === '') p.append(document.createElement('br'));
+      else mdAppendInline(p, m[2]);
+      frag.append(p);
       i++;
     } else if (MD_QUOTE.test(line)) {
       const parts = [];
@@ -190,7 +247,7 @@ function renderMarkdown(text, images) {
 
 // 글 목록 카드의 미리보기용: 서식 기호를 지운 한 줄 글자(앞 100자)
 function stripMarkdown(text) {
-  const lines = String(text).replace(/\r\n?/g, '\n').split('\n').map(function (line) {
+  const lines = mdStripFx(String(text)).replace(/\r\n?/g, '\n').split('\n').map(function (line) {
     if (MD_HR.test(line) || MD_PHOTO.test(line)) return '';
     let m;
     if ((m = MD_HEAD.exec(line))) return m[2];
@@ -199,10 +256,11 @@ function stripMarkdown(text) {
     if ((m = MD_OLI.exec(line))) return m[2];
     return line;
   });
-  let plain = lines.join(' ');
+  let plain = mdStripFx(lines.join(' '));
   for (let pass = 0; pass < MD_MAX_DEPTH; pass++) { // 겹친 서식(굵게 안의 기울임 등)도 벗긴다
-    const next = plain.replace(MD_INLINE, function (all, linkText, url, a, b, c, d) {
+    const next = plain.replace(MD_INLINE, function (all, linkText, url, a, b, c, d, fxKeys, fxText) {
       if (linkText !== undefined) return safeLinkUrl(url) ? linkText : all;
+      if (fxText !== undefined) return fxText;
       return a !== undefined ? a : (b !== undefined ? b : (c !== undefined ? c : d));
     });
     if (next === plain) break;

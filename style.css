@@ -2835,3 +2835,165 @@ a.pcard-stat:hover span { text-decoration: underline; }
 }
 .username-field input:focus,
 .username-field input:focus-visible { outline: none; box-shadow: none; }
+
+/* 100일차: 글쓰기 — PC에서 넓게(700px → 1050px, 폰은 그대로) */
+@media (min-width: 1100px) {
+  main.write-main { max-width: 1050px; }
+  .write-main .rich-editor { min-height: 480px; }
+}
+
+/* 100일차: 글자 꾸미기(정해진 색·크기만) — 글 보기·미리보기·편집 칸 공통 */
+.md-c-red { color: #c0262d; }
+.md-c-orange { color: #b45309; }
+.md-c-green { color: #2e7d32; }
+.md-c-blue { color: #1d4ed8; }
+.md-c-purple { color: #6d28d9; }
+.md-c-gray { color: #686d75; }
+.md-hl-yellow { background: #fff2a8; }
+.md-hl-green { background: #d6f2c8; }
+.md-hl-pink { background: #ffd6e2; }
+.md-hl-blue { background: #d4e6ff; }
+.md-fx[class*="md-hl-"] { padding: 0 1px; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.md-size-sm { font-size: 0.875em; }
+.md-size-lg { font-size: 1.25em; }
+.md-size-xl { font-size: 1.5em; line-height: 1.4; }
+.md-u { text-decoration: underline; text-underline-offset: 2px; }
+.md-align-center { text-align: center; }
+.md-align-right { text-align: right; }
+
+/* 100일차: 도구줄 + 고르는 줄 */
+.editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: white;
+}
+.editor-bar .editor-toolbar { position: static; }
+.editor-toolbar .tool-underline { text-decoration: underline; }
+.editor-toolbar .tool-color { font-weight: bold; box-shadow: inset 0 -4px 0 #2b2d31; }
+.editor-toolbar .tool-color[data-current="red"] { box-shadow: inset 0 -4px 0 #c0262d; }
+.editor-toolbar .tool-color[data-current="orange"] { box-shadow: inset 0 -4px 0 #b45309; }
+.editor-toolbar .tool-color[data-current="green"] { box-shadow: inset 0 -4px 0 #2e7d32; }
+.editor-toolbar .tool-color[data-current="blue"] { box-shadow: inset 0 -4px 0 #1d4ed8; }
+.editor-toolbar .tool-color[data-current="purple"] { box-shadow: inset 0 -4px 0 #6d28d9; }
+.editor-toolbar .tool-color[data-current="gray"] { box-shadow: inset 0 -4px 0 #686d75; }
+.editor-toolbar .tool-hl { box-shadow: inset 0 -6px 0 #fff2a8; }
+.editor-toolbar .tool-hl[data-current="hl-green"] { box-shadow: inset 0 -6px 0 #d6f2c8; }
+.editor-toolbar .tool-hl[data-current="hl-pink"] { box-shadow: inset 0 -6px 0 #ffd6e2; }
+.editor-toolbar .tool-hl[data-current="hl-blue"] { box-shadow: inset 0 -6px 0 #d4e6ff; }
+.editor-toolbar .tool-align { font-size: 18px; }
+.editor-toolbar .tool-clear { font-style: italic; text-decoration: line-through; text-decoration-thickness: 1px; }
+.editor-fxrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fffdf8;
+}
+.editor-fxrow-title { font-size: 13px; color: var(--text-gray); margin-right: 4px; }
+.write-form .editor-fxrow button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px 10px;
+  color: var(--link-color);
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 15px;
+}
+.write-form .editor-fxrow button[aria-pressed="true"] { border-color: var(--tint-text); box-shadow: 0 0 0 2px var(--tint-line); }
+.write-form .editor-fxrow .fx-opt-size.fx-sm { font-size: 13px; }
+.write-form .editor-fxrow .fx-opt-size.fx-lg { font-size: 18px; }
+.write-form .editor-fxrow .fx-opt-size.fx-xl { font-size: 21px; }
+.write-form .editor-fxrow .fx-opt-color { font-weight: bold; }
+.write-form .editor-fxrow .fx-opt-color.fx-red { color: #c0262d; }
+.write-form .editor-fxrow .fx-opt-color.fx-orange { color: #b45309; }
+.write-form .editor-fxrow .fx-opt-color.fx-green { color: #2e7d32; }
+.write-form .editor-fxrow .fx-opt-color.fx-blue { color: #1d4ed8; }
+.write-form .editor-fxrow .fx-opt-color.fx-purple { color: #6d28d9; }
+.write-form .editor-fxrow .fx-opt-color.fx-gray { color: #686d75; }
+.write-form .editor-fxrow .fx-opt-hl.fx-hl { background: #fff2a8; }
+.write-form .editor-fxrow .fx-opt-hl.fx-hl-green { background: #d6f2c8; }
+.write-form .editor-fxrow .fx-opt-hl.fx-hl-pink { background: #ffd6e2; }
+.write-form .editor-fxrow .fx-opt-hl.fx-hl-blue { background: #d4e6ff; }
+.write-form .editor-fxrow .fx-none { color: var(--text-gray); }
+.write-form .editor-fxrow .fx-close { margin-left: auto; font-size: 20px; color: var(--text-gray); border-color: transparent; background: transparent; }
+
+/* 101일차: 가입 후 프로필 설정(온보딩) welcome.html */
+main.welcome-main { max-width: 560px; }
+.welcome-progress { margin: 0 0 8px; color: var(--text-gray); font-size: 14px; }
+.welcome-step .welcome-title { margin: 0 0 6px; font-size: 22px; }
+.welcome-step .welcome-title:focus { outline: none; }
+.welcome-step .welcome-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.welcome-desc { margin: 0 0 18px; color: var(--text-gray); line-height: 1.55; word-break: keep-all; }
+.welcome-form { display: flex; flex-direction: column; gap: 6px; }
+.welcome-label { margin: 12px 0 2px; font-weight: 600; font-size: 15px; }
+.welcome-form > input[type="text"],
+.welcome-form textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 16px;
+}
+.welcome-form textarea { resize: vertical; }
+.welcome-form .field-hint { margin: 0; }
+.welcome-photo { display: flex; align-items: center; gap: 16px; }
+.welcome-photo .avatar { width: 80px; height: 80px; font-size: 30px; flex: 0 0 auto; }
+.welcome-photo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-username-status.ok { color: #2e6b3a; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.welcome-actions .side-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; }
+.welcome-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-chips .chip { min-height: 44px; padding: 8px 16px; font-size: 16px; background: #fff; cursor: pointer; font-family: inherit; }
+.welcome-chips .chip.chip-on { background: var(--tint); }
+.welcome-chips .chip.chip-on::before { content: '✓ '; }
+.welcome-count { margin: 10px 0 4px; }
+.welcome-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.welcome-person { display: flex; align-items: center; gap: 8px; }
+.welcome-person .follow-btn { flex: 0 0 auto; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-person-bio { font-size: 13px; color: var(--text-gray); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 101일차: 홈 프로필 설정 안내 띠, 관심 주제 칩 */
+.welcome-nudge {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  padding: 12px 44px 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.welcome-nudge p { margin: 0; flex: 1 1 260px; }
+.welcome-nudge .side-btn { flex: 0 0 auto; min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; }
+.welcome-nudge-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--text-gray);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.welcome-nudge-close:hover { color: var(--header-text); }
+.chip.chip-interest { font-weight: 600; }
+.welcome-form .username-field { border-color: var(--line-strong); border-radius: 8px; }
+.welcome-form .username-field input { padding: 10px 10px 10px 2px; font-family: inherit; font-size: 16px; }
+.welcome-group { display: flex; flex-direction: column; gap: 6px; }
+.welcome-form .form-message:empty { margin: 0; min-height: 0; }

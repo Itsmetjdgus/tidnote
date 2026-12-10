@@ -58,7 +58,7 @@ function createTranslateToggle(post, titleEl, bodyEl, photoPaths) {
   function showTranslated() {
     if (!original.nodes) original.nodes = Array.from(bodyEl.childNodes);
     titleEl.textContent = translated.title;
-    bodyEl.replaceChildren(renderMarkdown(translated.content, photoPaths.map(function (p) { return { path: p }; })));
+    bodyEl.replaceChildren(renderMarkdown(mdStripFx(translated.content), photoPaths.map(function (p) { return { path: p }; })));
     if (typeof fillPostImages === 'function') fillPostImages(bodyEl);
     btn.textContent = t('tr.original');
     note.textContent = ' · ' + t('tr.by') + (translated.partial ? ' · ' + t('tr.partial') : '');
