@@ -120,9 +120,9 @@ function showLoginModal(next, reason) {
     if (codeBox) codeBox.remove();
     codeBox = createEmailCodeForm(address, {
       waitFirst: 0,
+      // 101일차: 인증을 이제 마쳤다 = 첫 로그인 → 프로필 설정 화면으로
       onVerified: function () {
-        if (next) window.location.href = next;
-        else window.location.reload();
+        window.location.href = 'welcome.html';
       },
     });
     form.after(codeBox);

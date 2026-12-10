@@ -2922,3 +2922,78 @@ a.pcard-stat:hover span { text-decoration: underline; }
 .write-form .editor-fxrow .fx-opt-hl.fx-hl-blue { background: #d4e6ff; }
 .write-form .editor-fxrow .fx-none { color: var(--text-gray); }
 .write-form .editor-fxrow .fx-close { margin-left: auto; font-size: 20px; color: var(--text-gray); border-color: transparent; background: transparent; }
+
+/* 101일차: 가입 후 프로필 설정(온보딩) welcome.html */
+main.welcome-main { max-width: 560px; }
+.welcome-progress { margin: 0 0 8px; color: var(--text-gray); font-size: 14px; }
+.welcome-step .welcome-title { margin: 0 0 6px; font-size: 22px; }
+.welcome-step .welcome-title:focus { outline: none; }
+.welcome-step .welcome-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.welcome-desc { margin: 0 0 18px; color: var(--text-gray); line-height: 1.55; word-break: keep-all; }
+.welcome-form { display: flex; flex-direction: column; gap: 6px; }
+.welcome-label { margin: 12px 0 2px; font-weight: 600; font-size: 15px; }
+.welcome-form > input[type="text"],
+.welcome-form textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 16px;
+}
+.welcome-form textarea { resize: vertical; }
+.welcome-form .field-hint { margin: 0; }
+.welcome-photo { display: flex; align-items: center; gap: 16px; }
+.welcome-photo .avatar { width: 80px; height: 80px; font-size: 30px; flex: 0 0 auto; }
+.welcome-photo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-username-status.ok { color: #2e6b3a; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.welcome-actions .side-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; }
+.welcome-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-chips .chip { min-height: 44px; padding: 8px 16px; font-size: 16px; background: #fff; cursor: pointer; font-family: inherit; }
+.welcome-chips .chip.chip-on { background: var(--tint); }
+.welcome-chips .chip.chip-on::before { content: '✓ '; }
+.welcome-count { margin: 10px 0 4px; }
+.welcome-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.welcome-person { display: flex; align-items: center; gap: 8px; }
+.welcome-person .follow-btn { flex: 0 0 auto; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-person-bio { font-size: 13px; color: var(--text-gray); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 101일차: 홈 프로필 설정 안내 띠, 관심 주제 칩 */
+.welcome-nudge {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  padding: 12px 44px 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.welcome-nudge p { margin: 0; flex: 1 1 260px; }
+.welcome-nudge .side-btn { flex: 0 0 auto; min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; }
+.welcome-nudge-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--text-gray);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.welcome-nudge-close:hover { color: var(--header-text); }
+.chip.chip-interest { font-weight: 600; }
+.welcome-form .username-field { border-color: var(--line-strong); border-radius: 8px; }
+.welcome-form .username-field input { padding: 10px 10px 10px 2px; font-family: inherit; font-size: 16px; }
+.welcome-group { display: flex; flex-direction: column; gap: 6px; }
+.welcome-form .form-message:empty { margin: 0; min-height: 0; }
