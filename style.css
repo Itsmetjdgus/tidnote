@@ -2734,3 +2734,70 @@ a.pcard-stat:hover span { text-decoration: underline; }
 .blogcat-import { padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 10px; background: #fff; }
 .blogcat-import p { margin: 0 0 10px; font-size: 14px; color: var(--text-gray); line-height: 1.6; }
 .otp-input::placeholder { letter-spacing: normal; font-size: 16px; }
+
+/* 98일차: 사진 고르기 시트(휴대폰: 카메라로 찍기 / 앨범에서 고르기) */
+.photo-sheet {
+  max-width: 400px;
+  padding: 20px 16px 16px;
+  text-align: left;
+}
+.photo-sheet h2 {
+  margin: 0 0 14px;
+  font-size: 1.1rem;
+  text-align: center;
+}
+.photo-sheet-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0 0 8px;
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--header-text);
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.photo-sheet-btn:hover { background: var(--main-color); }
+.photo-sheet-btn.primary {
+  justify-content: center;
+  font-weight: 600;
+  color: var(--tint-text);
+  background: var(--tint);
+  border-color: var(--tint-line);
+}
+.photo-sheet-btn.cancel {
+  justify-content: center;
+  margin-bottom: 0;
+  color: var(--text-gray);
+  background: transparent;
+  border-color: transparent;
+}
+.photo-sheet-note {
+  margin: 4px 0 12px;
+  font-size: 0.85rem;
+  color: var(--text-gray);
+}
+.photo-sheet-note a { color: var(--link-color); }
+.photo-sheet-points {
+  margin: 0 0 8px;
+  padding-left: 1.2em;
+  line-height: 1.6;
+}
+.photo-sheet-points li { margin-bottom: 6px; }
+@media (max-width: 600px) {
+  .photo-sheet-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .photo-sheet {
+    max-width: none;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}

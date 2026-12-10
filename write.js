@@ -518,9 +518,13 @@
   });
   window.addEventListener('tidnote:published', function () { dirty = false; });
 
+  // 98일차: 휴대폰에서는 "카메라로 찍기 / 앨범에서 고르기"를 먼저 묻는다(photo-picker.js)
+  if (typeof enhancePhotoInput === 'function') enhancePhotoInput(photoInput, { facing: 'environment' });
+
   // 사진 고르기: 크기를 줄여 두고, 글의 커서 위치에 [사진N] 을 넣는다. 서버에는 '게시' 할 때 올린다.
   photoInput.addEventListener('change', async function () {
-    const files = Array.from(photoInput.files);
+    const files = Array.from(photoInput.photoFiles || photoInput.files);
+    photoInput.photoFiles = null;
     photoInput.value = '';
     if (files.length === 0) return;
 
