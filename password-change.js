@@ -10,16 +10,8 @@
   const currentInput = document.getElementById('pw-current');
   const newInput = document.getElementById('pw-new');
   const againInput = document.getElementById('pw-again');
-  const showBox = document.getElementById('pw-show');
   const btn = document.getElementById('pw-btn');
   const message = document.getElementById('pw-message');
-
-  showBox.addEventListener('change', function () {
-    const type = showBox.checked ? 'text' : 'password';
-    currentInput.type = type;
-    newInput.type = type;
-    againInput.type = type;
-  });
 
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
@@ -72,10 +64,7 @@
     currentInput.value = '';
     newInput.value = '';
     againInput.value = '';
-    showBox.checked = false;
-    currentInput.type = 'password';
-    newInput.type = 'password';
-    againInput.type = 'password';
+    if (typeof hidePasswords === 'function') hidePasswords(form); // 96일차: 눈 아이콘으로 보이게 해 둔 비밀번호도 다시 숨김
 
     message.className = 'form-message ok';
     message.textContent = t('pw.done');

@@ -2695,3 +2695,42 @@ a.pcard-stat:hover span { text-decoration: underline; }
   .blogcat-row .side-btn { padding: 4px 8px; }
 }
 .blogcat-add-line .side-btn, .blogcat-row .side-btn { white-space: nowrap; flex: 0 0 auto; }
+
+/* 96일차: 비밀번호 칸 오른쪽 눈 아이콘 */
+.pw-wrap { position: relative; display: block; width: 100%; }
+.pw-wrap > input { width: 100%; box-sizing: border-box; padding-right: 48px !important; }
+.pw-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px;
+  background: transparent !important;
+  color: var(--text-gray) !important;
+  cursor: pointer;
+}
+.pw-eye:hover { color: var(--header-text) !important; background: #f6f2ea !important; }
+.pw-eye[aria-pressed="true"] { color: var(--tint-text) !important; }
+.pw-eye:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+
+/* 96일차: 이메일 인증번호 입력 */
+.otp-box { text-align: left; margin-top: 4px; }
+.otp-title { margin: 0 0 6px; font-size: 18px; }
+.otp-desc, .otp-note { margin: 0 0 8px; color: var(--text-gray); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.otp-input { font-size: 20px !important; letter-spacing: 4px; text-align: center; }
+.otp-resend { margin-top: 6px; }
+.otp-resend:disabled { opacity: 0.6; cursor: default; }
+#login-code-box { margin-top: 16px; }
+
+/* 96일차: 기본 카테고리 가져오기 */
+.blogcat-import { padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 10px; background: #fff; }
+.blogcat-import p { margin: 0 0 10px; font-size: 14px; color: var(--text-gray); line-height: 1.6; }
+.otp-input::placeholder { letter-spacing: normal; font-size: 16px; }

@@ -107,6 +107,27 @@ function showLoginModal(next, reason) {
     };
   }
 
+  // 96일차: 인증 안 된 계정 → 인증번호 입력 칸(새 인증번호 받기 포함)
+  let codeBox = null;
+  async function showCodeForm(address) {
+    try {
+      if (typeof createEmailCodeForm !== 'function') await loadScript('email-otp.js');
+    } catch (e) {}
+    if (typeof createEmailCodeForm !== 'function') {
+      showResend(address);
+      return;
+    }
+    if (codeBox) codeBox.remove();
+    codeBox = createEmailCodeForm(address, {
+      waitFirst: 0,
+      onVerified: function () {
+        if (next) window.location.href = next;
+        else window.location.reload();
+      },
+    });
+    form.after(codeBox);
+  }
+
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     msg.textContent = t('login.working');
@@ -121,7 +142,7 @@ function showLoginModal(next, reason) {
 
     if (error) {
       msg.textContent = errorText(error);
-      if (error.code === 'email_not_confirmed') showResend(address);
+      if (error.code === 'email_not_confirmed') showCodeForm(address); // 96일차: 인증번호 입력
       submit.disabled = false;
       return;
     }
