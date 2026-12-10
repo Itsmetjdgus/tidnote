@@ -2,7 +2,7 @@
 const TERMS_VERSION = '2027-01-01';
 
 // 85일차: 배포 버전 번호. 나중에 불러오는 스크립트 주소에도 붙여, 옛 파일이 섞이지 않게 한다(node bump-version.js 로 올림)
-const ASSET_VERSION = '95';
+const ASSET_VERSION = '96';
 
 // 필요할 때만 스크립트를 불러온다
 function loadScript(src) {
@@ -101,6 +101,8 @@ const NAV_ICONS = {
   comment: [['path', { d: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' }]],
   heart: [['path', { d: 'M12 21C5 16.5 2.5 12.5 2.5 9a5 5 0 0 1 9.5-2.2A5 5 0 0 1 21.5 9c0 3.5-2.5 7.5-9.5 12z' }]],
   bell: [['path', { d: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z' }], ['path', { d: 'M10 20.5a2 2 0 0 0 4 0' }]],
+  eye: [['path', { d: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z' }], ['circle', { cx: 12, cy: 12, r: 3 }]],
+  eyeOff: [['path', { d: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z' }], ['circle', { cx: 12, cy: 12, r: 3 }], ['path', { d: 'M4 4l16 16' }]],
 };
 
 function navIcon(name, size) {
@@ -126,6 +128,58 @@ function navIcon(name, size) {
   });
   return svg;
 }
+
+// ---------- 96일차: 비밀번호 칸 오른쪽 눈 아이콘(네이버처럼). 누르면 보이기 ↔ 숨기기 ----------
+// 페이지에 있는 비밀번호 칸과 나중에 생기는 칸(로그인·회원가입 창)에 자동으로 붙는다.
+function addPasswordToggle(input) {
+  if (!input || input.dataset.pwToggle || !input.parentNode) return;
+  input.dataset.pwToggle = '1';
+  const wrap = document.createElement('span');
+  wrap.className = 'pw-wrap';
+  input.parentNode.insertBefore(wrap, input);
+  wrap.append(input);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pw-eye';
+  if (input.id) btn.setAttribute('aria-controls', input.id);
+  function paint() {
+    const shown = input.type === 'text';
+    btn.replaceChildren(navIcon(shown ? 'eyeOff' : 'eye', 20));
+    btn.setAttribute('aria-pressed', shown ? 'true' : 'false');
+    const label = shown ? tt('pw.hide_one', 'Hide password') : tt('pw.show_one', 'Show password');
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+  btn.addEventListener('click', function () {
+    input.type = input.type === 'password' ? 'text' : 'password';
+    paint();
+    input.focus();
+  });
+  input.addEventListener('tidnote:pw-hide', function () {
+    input.type = 'password';
+    paint();
+  });
+  paint();
+  wrap.append(btn);
+}
+// 저장한 뒤 등에서 보이게 해 둔 비밀번호를 다시 숨긴다
+function hidePasswords(root) {
+  (root || document).querySelectorAll('input[data-pw-toggle]').forEach(function (input) {
+    input.dispatchEvent(new Event('tidnote:pw-hide'));
+  });
+}
+(function () {
+  function scan(root) {
+    if (root.matches && root.matches('input[type="password"]')) addPasswordToggle(root);
+    if (root.querySelectorAll) root.querySelectorAll('input[type="password"]').forEach(addPasswordToggle);
+  }
+  scan(document);
+  if (window.MutationObserver) {
+    new MutationObserver(function (list) {
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) scan(n); }); });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+})();
 
 // 아이콘만 있는 링크. 글자가 없으므로 이름표(aria-label)와 말풍선(title)을 꼭 붙인다
 function makeIconLink(href, icon, label) {

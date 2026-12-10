@@ -56,20 +56,6 @@ function showSignupModal() {
   const pw = makeField('signup.password', 'password', 'signup-password', 'new-password');
   const pw2 = makeField('signup.confirm', 'password', 'signup-password2', 'new-password');
 
-  // 비밀번호 보기
-  const showLabel = document.createElement('label');
-  showLabel.className = 'check';
-  const showBox = document.createElement('input');
-  showBox.type = 'checkbox';
-  const showText = document.createElement('span');
-  showText.textContent = t('signup.show');
-  showLabel.append(showBox, showText);
-  showBox.addEventListener('change', function () {
-    const type = showBox.checked ? 'text' : 'password';
-    pw.input.type = type;
-    pw2.input.type = type;
-  });
-
   // 약관 동의 (링크는 새 탭에서 열려서 입력한 내용이 사라지지 않는다)
   function legalLink(href, text) {
     const a = document.createElement('a');
@@ -106,7 +92,7 @@ function showSignupModal() {
     email.label, email.input,
     pw.label, pw.input,
     pw2.label, pw2.input,
-    showLabel, agreeLabel,
+    agreeLabel,
     submit, msg
   );
 
@@ -215,6 +201,24 @@ function showSignupModal() {
       return;
     }
 
+    // 96일차: 링크를 누르러 메일함에 가는 대신, 메일 속 인증번호를 이 창에 바로 입력한다
+    const address = email.input.value.trim();
+    try {
+      if (typeof createEmailCodeForm !== 'function') await loadScript('email-otp.js');
+    } catch (e) {}
+    if (typeof createEmailCodeForm === 'function') {
+      form.hidden = true;
+      sub.hidden = true;
+      const otp = createEmailCodeForm(address, {
+        note: t('otp.existing_hint'),
+        onVerified: function () {
+          if (onLoginPage) window.location.href = 'index.html';
+          else window.location.reload();
+        },
+      });
+      form.after(otp);
+      return;
+    }
     msg.className = 'form-message ok';
     msg.textContent = t('signup.check_email');
   });

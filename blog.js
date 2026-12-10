@@ -670,9 +670,46 @@
       const btn = listBox.querySelectorAll('.blogcat-row')[j];
       if (btn) (btn.querySelector(dir < 0 ? '.blogcat-up' : '.blogcat-down') || btn.querySelector('input')).focus();
     }
+    // 96일차: 기본 카테고리 9개를 내 카테고리로 가져오기 → 그다음부터 지우기·순서 바꾸기 자유. 지금까지 쓴 글은 대표 카테고리에 맞춰 넣는다
+    async function importDefaults(btn) {
+      btn.disabled = true;
+      status.textContent = t('blogcat.importing');
+      const rows = CATEGORIES.map(function (slug, k) { return { name: categoryLabel(slug).slice(0, 20), sort_order: k + 1 }; });
+      const { data, error } = await db.from('blog_categories').insert(rows).select('id, name, sort_order');
+      if (error || !data) {
+        btn.disabled = false;
+        status.textContent = catError(error);
+        return;
+      }
+      const idBySlug = {};
+      CATEGORIES.forEach(function (slug, k) {
+        const c = data.filter(function (d) { return d.sort_order === k + 1; })[0];
+        if (c) idBySlug[slug] = c.id;
+      });
+      const jobs = CATEGORIES.filter(function (slug) { return idBySlug[slug]; }).map(function (slug) {
+        return db.from('posts').update({ blog_category_id: idBySlug[slug] })
+          .eq('author_id', profile.id).eq('category', slug).is('blog_category_id', null).select('id');
+      });
+      const results = await Promise.all(jobs);
+      const failed = results.some(function (r) { return r.error; });
+      posts.forEach(function (p) {
+        if (!p.blog_category_id && idBySlug[p.category]) p.blog_category_id = idBySlug[p.category];
+      });
+      await refresh(t(failed ? 'blogcat.imported_partly' : 'blogcat.imported'));
+    }
+
     function paint() {
       listBox.replaceChildren();
-      if (blogCats.length === 0) listBox.append(el('li', 'state-message', t('blogcat.empty')));
+      if (blogCats.length === 0) {
+        listBox.append(el('li', 'state-message', t('blogcat.empty')));
+        const li = el('li', 'blogcat-import');
+        li.append(el('p', null, t('blogcat.import_desc')));
+        const imp = el('button', 'side-btn', t('blogcat.import'));
+        imp.type = 'button';
+        imp.addEventListener('click', function () { importDefaults(imp); });
+        li.append(imp);
+        listBox.append(li);
+      }
       blogCats.forEach(function (c, i) {
         const li = el('li', 'blogcat-row');
         const input = el('input');

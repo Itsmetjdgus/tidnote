@@ -48,7 +48,18 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
 
   if (error) {
     message.textContent = loginErrorText(error);
-    if (error.code === 'email_not_confirmed') showResend(email);
+    if (error.code === 'email_not_confirmed') {
+      // 96일차: 인증번호 입력 칸(없으면 예전처럼 인증 메일 다시 보내기)
+      if (typeof createEmailCodeForm === 'function') {
+        const old = document.getElementById('login-code-box');
+        if (old) old.remove();
+        const box = createEmailCodeForm(email, { waitFirst: 0, onVerified: function () { window.location.href = 'index.html'; } });
+        box.id = 'login-code-box';
+        document.getElementById('login-form').after(box);
+      } else {
+        showResend(email);
+      }
+    }
     return;
   }
 
