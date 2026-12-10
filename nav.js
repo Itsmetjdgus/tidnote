@@ -2,7 +2,7 @@
 const TERMS_VERSION = '2027-01-01';
 
 // 85일차: 배포 버전 번호. 나중에 불러오는 스크립트 주소에도 붙여, 옛 파일이 섞이지 않게 한다(node bump-version.js 로 올림)
-const ASSET_VERSION = '98';
+const ASSET_VERSION = '99';
 
 // 필요할 때만 스크립트를 불러온다
 function loadScript(src) {
@@ -129,6 +129,31 @@ function navIcon(name, size) {
     svg.append(el);
   });
   return svg;
+}
+
+// ---------- 99일차: 아이디(@username) ----------
+// 아이디 규칙(서버와 같음): 영어 소문자·숫자·.·_ 3~20자, 마침표로 시작·끝·연속 불가
+const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
+const USERNAME_RESERVED = ['tidnote', 'admin', 'administrator', 'root', 'system', 'support', 'help', 'official',
+  'operator', 'staff', 'moderator', 'mod', 'manager', 'security', 'null', 'undefined',
+  'me', 'settings', 'login', 'signup', 'api', 'www', 'mail', 'about', 'terms', 'privacy',
+  'policy', 'report', 'notice', 'everyone'];
+
+// 아이디 줄(@아이디). 아이디가 없으면(SQL 실행 전) null
+function usernameLine(username, cls) {
+  if (!username) return null;
+  const p = document.createElement('p');
+  p.className = cls || 'person-username';
+  p.textContent = '@' + username;
+  return p;
+}
+
+// profiles 읽기: 아이디 칸이 아직 없으면(SQL 실행 전, 42703) 아이디 없이 다시 읽는다
+// extra: 아이디와 함께 읽을 99일차 칸(기본 ', username')
+async function selectProfilesWithUsername(cols, build, extra) {
+  let res = await build(db.from('profiles').select(cols + (extra || ', username')));
+  if (res.error && res.error.code === '42703') res = await build(db.from('profiles').select(cols));
+  return res;
 }
 
 // ---------- 96일차: 비밀번호 칸 오른쪽 눈 아이콘(네이버처럼). 누르면 보이기 ↔ 숨기기 ----------

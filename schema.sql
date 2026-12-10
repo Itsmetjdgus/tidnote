@@ -3006,3 +3006,111 @@ revoke all on function public.validate_post_blog_category() from public, anon, a
 revoke all on function public.validate_draft_blog_category() from public, anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- 99일차 (2026-12-10): 아이디(username)와 닉네임(이름) 나누기 (인스타그램처럼)
+-- 실행 순서: 이 블록 실행 → 확인 SQL → 코드 병합(푸시). 되돌릴 때: 코드 되돌리기 → 롤백 SQL
+-- 아이디: 영어 소문자·숫자·마침표(.)·밑줄(_) 3~20자, 겹치면 안 됨, 마침표로 시작·끝나거나 두 번 연속 불가
+-- 닉네임: 이제 다른 사람과 겹쳐도 됨(아이디로 구분)
+-- 아이디를 바꾸면 7일 동안 다시 바꿀 수 없음(사칭·혼란 방지). 처음 한 번(자동 아이디 → 내 아이디)도 이 규칙을 따름
+
+alter table profiles add column if not exists username text;
+alter table profiles add column if not exists username_changed_at timestamptz;
+
+-- 1) 쓸 수 없는 아이디(운영자처럼 보이는 이름 등). 관리자 계정은 예외
+create or replace function public.reserved_usernames()
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select array['tidnote', 'admin', 'administrator', 'root', 'system', 'support', 'help', 'official',
+               'operator', 'staff', 'moderator', 'mod', 'manager', 'security', 'null', 'undefined',
+               'me', 'settings', 'login', 'signup', 'api', 'www', 'mail', 'about', 'terms', 'privacy',
+               'policy', 'report', 'notice', 'everyone']::text[]
+$$;
+
+-- 2) 기존 회원 채우기: 닉네임이 아이디 규칙에 맞으면 소문자로 그대로, 아니면 user_ + id 앞 10자리
+do $$
+declare
+  r record;
+  cand text;
+begin
+  for r in select id, nickname from public.profiles where username is null order by created_at, id loop
+    cand := lower(btrim(r.nickname));
+    if cand !~ '^[a-z0-9._]{3,20}$' or cand ~ '(^\.|\.$|\.\.)'
+       or cand = any (public.reserved_usernames())
+       or exists (select 1 from public.profiles p where p.username = cand) then
+      cand := 'user_' || substr(replace(r.id::text, '-', ''), 1, 10);
+    end if;
+    update public.profiles set username = cand where id = r.id;
+  end loop;
+end $$;
+
+alter table profiles alter column username set not null;
+create unique index if not exists profiles_username_idx on profiles (username);
+alter table profiles drop constraint if exists profiles_username_format;
+alter table profiles add constraint profiles_username_format
+  check (username ~ '^[a-z0-9._]{3,20}$' and username !~ '(^\.|\.$|\.\.)');
+
+-- 3) 닉네임은 이제 겹쳐도 됨
+drop index if exists profiles_nickname_lower_idx;
+
+-- 4) 아이디 저장 전 정리·검사: 소문자로, 쓸 수 없는 아이디 거절, 7일 제한, 바꾼 시각은 서버가 기록(직접 못 고침)
+create or replace function public.prepare_profile_username()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.username := lower(btrim(new.username));
+  if tg_op = 'UPDATE' then
+    if new.username is not distinct from old.username then
+      new.username_changed_at := old.username_changed_at;
+      return new;
+    end if;
+    if old.username_changed_at is not null and old.username_changed_at > now() - interval '7 days'
+       and not exists (select 1 from public.admins a where a.user_id = auth.uid()) then
+      raise exception 'username_too_soon' using errcode = 'P0001';
+    end if;
+    new.username_changed_at := now();
+  else
+    new.username_changed_at := null;
+  end if;
+  if new.username = any (public.reserved_usernames())
+     and not exists (select 1 from public.admins a where a.user_id = new.id) then
+    raise exception 'username_reserved' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists prepare_profile_username on profiles;
+create trigger prepare_profile_username
+  before insert or update on profiles
+  for each row execute function public.prepare_profile_username();
+
+revoke all on function public.prepare_profile_username() from public, anon, authenticated;
+
+-- 5) 가입 함수: 자동 아이디도 함께 만든다(약관 확인은 그대로)
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  if coalesce(new.raw_user_meta_data ->> 'terms_version', '') <> public.current_terms_version() then
+    raise exception 'Terms agreement required';
+  end if;
+
+  insert into public.profiles (id, nickname, username)
+  values (new.id, 'user_' || substr(new.id::text, 1, 8), 'user_' || substr(replace(new.id::text, '-', ''), 1, 10));
+
+  insert into public.user_consents (user_id, terms_version)
+  values (new.id, public.current_terms_version());
+
+  return new;
+end;
+$$;
+
+notify pgrst, 'reload schema';

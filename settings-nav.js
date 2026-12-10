@@ -8,6 +8,7 @@
 const SETTINGS_TREE = {
   account: [
     { item: 'nickname', title: 'settings.nickname_title' },
+    { item: 'username', title: 'settings.username_title' },
     { item: 'language', title: 'settings.lang_title' },
   ],
   privacy: [

@@ -66,10 +66,9 @@
   }
   const ids = rows.map(otherId);
 
-  const { data: people, error: peopleError } = await db
-    .from('profiles')
-    .select('id, nickname, bio, avatar_path')
-    .in('id', ids);
+  const { data: people, error: peopleError } = await selectProfilesWithUsername('id, nickname, bio, avatar_path', function (q) {
+    return q.in('id', ids);
+  });
 
   if (peopleError || !people) {
     note(t('conn.load_failed'));
@@ -128,6 +127,8 @@
     name.className = 'person-name';
     name.textContent = person.nickname;
     info.append(name);
+    const handleLine = usernameLine(person.username);
+    if (handleLine) info.append(handleLine);
     if (person.bio) {
       const bio = document.createElement('p');
       bio.className = 'person-bio';

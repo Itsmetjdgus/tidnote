@@ -12,7 +12,9 @@
   const tools = document.getElementById('blog-tools');
   const list = document.getElementById('author-posts');
   const heading = document.getElementById('posts-heading');
-  const authorId = new URLSearchParams(window.location.search).get('id');
+  const params = new URLSearchParams(window.location.search);
+  const authorId = params.get('id');
+  const authorHandle = (params.get('u') || '').replace(/^@/, '').toLowerCase(); // 99일차: author.html?u=아이디
   document.title = t('title.author');
 
   function el(tag, cls, text) {
@@ -25,7 +27,7 @@
     list.replaceChildren(el('p', 'state-message', text));
   }
 
-  if (!authorId) {
+  if (!authorId && !authorHandle) {
     side.replaceChildren(el('p', 'state-message', t('profile.not_found')));
     list.replaceChildren();
     return;
@@ -33,7 +35,9 @@
 
   // ---------- 데이터 ----------
   const [{ data: profile, error }, { data: sessionData }] = await Promise.all([
-    db.from('profiles').select('id, nickname, bio, avatar_path, is_private, created_at').eq('id', authorId).maybeSingle(),
+    selectProfilesWithUsername('id, nickname, bio, avatar_path, is_private, created_at', function (q) {
+      return (authorId ? q.eq('id', authorId) : q.eq('username', authorHandle)).maybeSingle();
+    }),
     db.auth.getSession(),
   ]);
   if (error || !profile) {
@@ -43,7 +47,7 @@
   }
   const me = sessionData.session ? sessionData.session.user.id : null;
   const isMine = me === profile.id;
-  document.title = profile.nickname + ' - Tidnote';
+  document.title = profile.nickname + (profile.username ? ' (@' + profile.username + ')' : '') + ' - Tidnote';
   heading.textContent = t('profile.posts_of', { name: profile.nickname });
 
   let relation = 'none'; // 'none' | 'blocking'(내가 차단) | 'blocked'(상대가 나를 차단)
@@ -213,6 +217,8 @@
     body.append(top);
 
     body.append(el('h2', 'pcard-name', profile.nickname));
+    const handleLine = usernameLine(profile.username, 'pcard-username');
+    if (handleLine) body.append(handleLine);
     if (profile.bio) body.append(el('p', 'pcard-bio', profile.bio));
     else if (isMine) body.append(el('p', 'pcard-bio pcard-bio-empty', t('profile.no_bio')));
     if (profile.created_at) {

@@ -21,7 +21,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <title data-i18n="title.settings">Settings - Tidnote</title>
     <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-    <link rel="stylesheet" href="style.css?v=98">
+    <link rel="stylesheet" href="style.css?v=99">
 </head>
 <body>
     <header>
@@ -55,6 +55,20 @@
                             <input type="text" id="nickname" maxlength="20" autocomplete="off">
                             <button type="submit" id="nickname-btn" data-i18n="settings.nickname_save"></button>
                             <p id="nickname-message" class="form-message" role="status"></p>
+                        </form>
+                    </div>
+                    <div class="settings-item" data-item="username" hidden>
+                        <h3 data-i18n="settings.username_title"></h3>
+                        <p class="state-message" data-i18n="settings.username_help"></p>
+                        <form class="write-form" id="username-form">
+                            <label for="username" data-i18n="settings.username_title"></label>
+                            <div class="username-field">
+                                <span class="username-at" aria-hidden="true">@</span>
+                                <input type="text" id="username" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-rules">
+                            </div>
+                            <p id="username-rules" class="field-hint" data-i18n="settings.username_rules"></p>
+                            <button type="submit" id="username-btn" data-i18n="settings.username_save"></button>
+                            <p id="username-message" class="form-message" role="status"></p>
                         </form>
                     </div>
                     <div class="settings-item" data-item="language" hidden>
@@ -250,23 +264,23 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" crossorigin="anonymous"></script>
-    <script src="supabase.js?v=98"></script>
-    <script src="i18n.js?v=98"></script>
-    <script src="avatar.js?v=98"></script> 
-    <script src="nav.js?v=98"></script>
-    <script src="block.js?v=98"></script> 
-    <script src="settings-nav.js?v=98"></script>
-    <script src="settings.js?v=98"></script>
-    <script src="blocked-list.js?v=98"></script> 
-    <script src="password-change.js?v=98"></script>   
-    <script src="feedback.js?v=98"></script>
-    <script src="language-select.js?v=98"></script>
-    <script src="sessions.js?v=98"></script>
-    <script src="comment-scope.js?v=98"></script>
-    <script src="likes-setting.js?v=98"></script>
-    <script src="install.js?v=98"></script>
-    <script src="activity.js?v=98"></script>
-    <script src="categories.js?v=98"></script>
-    <script src="export.js?v=98"></script>
+    <script src="supabase.js?v=99"></script>
+    <script src="i18n.js?v=99"></script>
+    <script src="avatar.js?v=99"></script> 
+    <script src="nav.js?v=99"></script>
+    <script src="block.js?v=99"></script> 
+    <script src="settings-nav.js?v=99"></script>
+    <script src="settings.js?v=99"></script>
+    <script src="blocked-list.js?v=99"></script> 
+    <script src="password-change.js?v=99"></script>   
+    <script src="feedback.js?v=99"></script>
+    <script src="language-select.js?v=99"></script>
+    <script src="sessions.js?v=99"></script>
+    <script src="comment-scope.js?v=99"></script>
+    <script src="likes-setting.js?v=99"></script>
+    <script src="install.js?v=99"></script>
+    <script src="activity.js?v=99"></script>
+    <script src="categories.js?v=99"></script>
+    <script src="export.js?v=99"></script>
 </body>
 </html>
