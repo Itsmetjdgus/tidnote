@@ -33,7 +33,9 @@ const SETTINGS_TREE = {
     { href: 'help.html', title: 'settings.about_help' },
     { href: 'report.html', title: 'settings.about_report' },
     { href: 'terms.html', title: 'settings.about_terms' },
+    { href: 'policy.html', title: 'settings.about_policy' },
     { href: 'privacy.html', title: 'settings.about_privacy' },
+    { href: 'rights.html', title: 'settings.about_rights' },
   ],
 };
 const SETTINGS_TAB_TITLE = {

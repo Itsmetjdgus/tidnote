@@ -2,7 +2,7 @@
 const TERMS_VERSION = '2027-01-01';
 
 // 85일차: 배포 버전 번호. 나중에 불러오는 스크립트 주소에도 붙여, 옛 파일이 섞이지 않게 한다(node bump-version.js 로 올림)
-const ASSET_VERSION = '96';
+const ASSET_VERSION = '97';
 
 // 필요할 때만 스크립트를 불러온다
 function loadScript(src) {
@@ -539,14 +539,23 @@ function renderFooter() {
 
   [
     { text: tt('footer.terms', 'Terms'), href: 'terms.html' },
-    { text: tt('footer.privacy', 'Privacy'), href: 'privacy.html' },
+    { text: tt('footer.policy', 'Community Guidelines'), href: 'policy.html' },
+    { text: tt('footer.privacy', 'Privacy'), href: 'privacy.html', strong: true }, // 개인정보처리방침은 눈에 띄게(관행)
+    { text: tt('footer.rights', 'Rights requests'), href: 'rights.html' },
     { text: tt('footer.report', 'Report'), href: 'report.html' },
     { text: tt('footer.help', 'Help'), href: 'help.html' },
   ].forEach((item, index) => {
     if (index > 0) links.append(' · ');
     const a = document.createElement('a');
     a.href = item.href;
-    a.textContent = item.text;
+    if (item.strong) {
+      const b = document.createElement('strong');
+      b.textContent = item.text;
+      a.append(b);
+    } else {
+      a.textContent = item.text;
+    }
+    if (location.pathname.endsWith('/' + item.href)) a.setAttribute('aria-current', 'page');
     links.append(a);
   });
 
