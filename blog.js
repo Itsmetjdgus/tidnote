@@ -277,11 +277,14 @@
     fileInput.type = 'file';
     fileInput.id = 'avatar-input';
     fileInput.accept = 'image/jpeg,image/png,image/webp';
+    // 98일차: 휴대폰에서는 카메라(앞쪽)·앨범 중 고르게 한다
+    if (typeof enhancePhotoInput === 'function') enhancePhotoInput(fileInput, { facing: 'user', title: t('photo.sheet_title_avatar') });
     const msg = el('p', 'state-message');
     msg.setAttribute('role', 'status');
     fileInput.addEventListener('change', function () {
       msg.textContent = '';
-      const f = fileInput.files[0];
+      const f = (fileInput.photoFiles || fileInput.files)[0];
+      fileInput.photoFiles = null;
       if (!f) return;
       if (!TYPES[f.type]) {
         msg.textContent = t('profile.photo_type');

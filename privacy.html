@@ -21,7 +21,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <title data-i18n="title.privacy">Privacy - Tidnote</title>
     <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-    <link rel="stylesheet" href="style.css?v=97">
+    <link rel="stylesheet" href="style.css?v=98">
 </head>
 <body>
     <header>
@@ -46,6 +46,7 @@
     <li>Notifications: alerts about comments and likes on your posts and about follows, created automatically and kept for up to 90 days. Only you can see them.</li>
     <li>Drafts and preferences: unpublished drafts you save (title, text, categories, and hashtags, but not photos) posts you chose not to see, and comments you hid. Only you can see them. A draft is deleted when you publish it or delete it, and you can keep up to 20.</li>
     <li>Feedback: messages you send from Settings, and the type you choose (only the operator reads them)</li>
+    <li>Photos: only the photos you take with "Take a photo" or pick with "Choose from album". Before upload, each photo is redrawn and saved again, which removes location (GPS) and camera details. We never access your camera or album beyond that.</li>
     <li>Translation use: how many characters you had translated and when, used to apply the daily translation limit (only the operator can see it)</li>
     <li>Account restrictions: warnings and suspensions on your account, with the reason and period</li>
     <li>Rights infringement requests sent by email: the requester's name, contact details, and the request (see <a href="rights.html">Rights infringement requests</a>)</li>
@@ -92,7 +93,7 @@
 <p>You can view and change your nickname, bio, and profile photo, switch your account between public and private, manage followers, follow requests, and blocked accounts, download your posts and data (export), change your password, log out of all devices, and delete your account in Settings, and delete your own posts and comments. To request access, correction, deletion, or suspension of processing, email Tidnote.contact@gmail.com. We respond within 14 days.</p>
 
 <h3>7. Cookies and local storage</h3>
-<p>We store a login session and your language choice in your browser's local storage so you stay signed in and the Service remembers your language. Drafts you save while writing are stored on our servers, not in your browser, so you can continue on another computer; see section 1. On a shared computer, please log out when you are done. If you install Tidnote on your home screen, a small script (service worker) shows an "offline" page when you lose connection; it does not store your content. We do not use advertising or analytics cookies.</p>
+<p>We store a login session, your language choice, and whether you have seen the camera and album notices in your browser's local storage so you stay signed in and the Service remembers your language. Drafts you save while writing are stored on our servers, not in your browser, so you can continue on another computer; see section 1. On a shared computer, please log out when you are done. If you install Tidnote on your home screen, a small script (service worker) shows an "offline" page when you lose connection; it does not store your content. We do not use advertising or analytics cookies.</p>
 
 <h3>8. Security</h3>
 <p>We use HTTPS, hashed passwords, database access rules so that users can only change their own data, private storage for post images with temporary access links given only to people allowed to see the post, and limited administrator access.</p>
@@ -122,6 +123,7 @@
     <li>알림: 내 글에 달린 댓글·좋아요와 팔로우에 관한 알림(자동으로 만들어지며 최대 90일 보관). 본인만 볼 수 있습니다.</li>
     <li>임시저장과 설정: 게시하지 않고 임시저장한 글(제목, 본문, 카테고리, 해시태그. 사진은 제외)과 "이 게시물 안 보기"로 숨긴 글 목록, 숨긴 댓글. 본인만 볼 수 있습니다. 임시저장 글은 게시하거나 직접 삭제하면 지워지며, 최대 20개까지 보관됩니다.</li>
     <li>의견: 설정에서 보낸 의견과 고른 종류(운영자만 읽습니다)</li>
+    <li>사진: "카메라로 찍기"로 찍거나 "앨범에서 고르기"로 고른 사진만 받습니다. 올리기 전에 사진을 다시 그려 저장하므로 위치 정보(GPS)와 촬영 기기 정보가 지워집니다. 그 밖에 카메라나 앨범에 접근하지 않습니다.</li>
     <li>번역 사용 기록: 번역한 글자 수와 시각. 하루 번역 한도를 적용하는 데 씁니다(운영자만 볼 수 있습니다)</li>
     <li>이용 제한 기록: 내 계정에 대한 경고와 정지, 그 사유와 기간</li>
     <li>이메일로 받은 권리침해 신고: 요청한 사람의 이름, 연락처, 요청 내용(<a href="rights.html">권리침해 신고</a> 참고)</li>
@@ -168,7 +170,7 @@
 <p>설정에서 닉네임, 소개글, 프로필 사진을 확인하고 변경할 수 있고, 계정을 공개와 비공개 사이에서 전환할 수 있으며, 팔로워, 팔로우 요청, 차단한 계정을 관리할 수 있습니다. 또 내 글과 정보를 내려받고(내보내기), 비밀번호를 바꾸고, 모든 기기에서 로그아웃하고, 계정을 삭제할 수 있습니다. 본인의 글과 댓글도 삭제할 수 있습니다. 열람, 정정, 삭제, 처리 정지를 요청하려면 Tidnote.contact@gmail.com으로 이메일을 보내 주세요. 14일 이내에 답변합니다.</p>
 
 <h3>7. 쿠키와 로컬 저장소</h3>
-<p>로그인 상태를 유지하고 선택한 언어를 기억하기 위해 브라우저의 로컬 저장소에 로그인 세션과 언어 설정을 저장합니다. 글을 쓰다가 임시저장한 글은 다른 컴퓨터에서도 이어 쓸 수 있도록 브라우저가 아닌 서버에 저장합니다(1항 참고). 공용 컴퓨터에서는 사용을 마친 뒤 로그아웃해 주세요. Tidnote를 홈 화면에 설치하면, 인터넷이 끊겼을 때 "오프라인" 안내를 보여 주는 작은 스크립트(서비스 워커)가 동작합니다. 이 스크립트는 내 콘텐츠를 저장하지 않습니다. 광고용 또는 분석용 쿠키는 사용하지 않습니다.</p>
+<p>로그인 상태를 유지하고 선택한 언어를 기억하기 위해 브라우저의 로컬 저장소에 로그인 세션, 언어 설정, 카메라·앨범 안내를 확인했는지를 저장합니다. 글을 쓰다가 임시저장한 글은 다른 컴퓨터에서도 이어 쓸 수 있도록 브라우저가 아닌 서버에 저장합니다(1항 참고). 공용 컴퓨터에서는 사용을 마친 뒤 로그아웃해 주세요. Tidnote를 홈 화면에 설치하면, 인터넷이 끊겼을 때 "오프라인" 안내를 보여 주는 작은 스크립트(서비스 워커)가 동작합니다. 이 스크립트는 내 콘텐츠를 저장하지 않습니다. 광고용 또는 분석용 쿠키는 사용하지 않습니다.</p>
 
 <h3>8. 보안</h3>
 <p>HTTPS, 암호화(해시)된 비밀번호, 이용자가 자신의 데이터만 변경할 수 있게 하는 데이터베이스 접근 규칙, 글을 볼 수 있는 사람에게만 임시 접근 링크를 주는 글 이미지 비공개 저장소, 관리자 접근 제한을 사용합니다.</p>
@@ -190,8 +192,8 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" crossorigin="anonymous"></script>
-    <script src="supabase.js?v=97"></script>
-    <script src="i18n.js?v=97"></script>
-    <script src="nav.js?v=97"></script>
+    <script src="supabase.js?v=98"></script>
+    <script src="i18n.js?v=98"></script>
+    <script src="nav.js?v=98"></script>
 </body>
 </html>
