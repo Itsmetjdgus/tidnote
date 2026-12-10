@@ -2801,3 +2801,37 @@ a.pcard-stat:hover span { text-decoration: underline; }
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }
+
+/* 99일차: 아이디(@username) */
+.pcard-username {
+  margin: -2px 0 6px;
+  color: var(--text-gray);
+  font-size: 0.95rem;
+}
+.person-username {
+  margin: 0;
+  color: var(--text-gray);
+  font-size: 0.85rem;
+}
+.username-field {
+  display: flex;
+  align-items: center;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+}
+.username-field:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.username-at {
+  padding: 0 0 0 12px;
+  color: var(--text-gray);
+  font-size: 16px;
+}
+.username-field input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  margin: 0;
+}
+.username-field input:focus,
+.username-field input:focus-visible { outline: none; box-shadow: none; }

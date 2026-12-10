@@ -28,11 +28,27 @@
   const { data: sessionData } = await db.auth.getSession();
   const myId = sessionData.session ? sessionData.session.user.id : null;
 
-  const { data, error } = await db
-    .from('profiles')
-        .select('id, nickname, bio, avatar_path')
-    .ilike('nickname', '%' + keyword + '%')
-    .limit(50);
+  // 99일차: 닉네임과 아이디 둘 다에서 찾는다. @로 시작하면 아이디만
+  // 아이디는 허용 글자(a-z 0-9 . _)만 있어 원래 입력(rawQuery)을 그대로 쓴다. _ 는 ilike 에서 한 글자 대신이므로 \_ 로
+  const handle = rawQuery.trim().toLowerCase().replace(/^@/, '');
+  const byHandle = /^[a-z0-9._]{2,20}$/.test(handle);
+  const onlyHandle = rawQuery.trim().charAt(0) === '@';
+  const results = await Promise.all([
+    onlyHandle ? { data: [] } : selectProfilesWithUsername('id, nickname, bio, avatar_path', function (q) {
+      return q.ilike('nickname', '%' + keyword + '%').limit(50);
+    }),
+    byHandle ? db.from('profiles').select('id, nickname, bio, avatar_path, username').ilike('username', '%' + handle.replace(/_/g, '\\_') + '%').limit(50) : { data: [] },
+  ]);
+  const error = results[0].error || (onlyHandle ? results[1].error : null);
+  const seen = {};
+  const data = [];
+  results.forEach(function (r) {
+    (r.data || []).forEach(function (p) {
+      if (seen[p.id]) return;
+      seen[p.id] = true;
+      data.push(p);
+    });
+  });
 
   if (error) {
     note(t('people.error'));
@@ -50,14 +66,18 @@
   }
 
   const lower = keyword.toLowerCase();
-  function rank(nickname) {
-    const n = nickname.toLowerCase();
-    if (n === lower) return 0;
-    if (n.startsWith(lower)) return 1;
+  function rankOf(text, word) {
+    const n = (text || '').toLowerCase();
+    if (!n) return 3;
+    if (n === word) return 0;
+    if (n.startsWith(word)) return 1;
     return 2;
   }
+  function rank(person) {
+    return Math.min(rankOf(person.nickname, lower), rankOf(person.username, handle));
+  }
   visible.sort(function (a, b) {
-    return rank(a.nickname) - rank(b.nickname) || a.nickname.localeCompare(b.nickname);
+    return rank(a) - rank(b) || a.nickname.localeCompare(b.nickname);
   });
 
   visible.slice(0, MAX_SHOWN).forEach(function (person) {
@@ -73,6 +93,8 @@
     name.className = 'person-name';
     name.textContent = person.nickname + (person.id === myId ? ' (' + t('people.you') + ')' : '');
     info.append(name);
+    const handleLine = usernameLine(person.username);
+    if (handleLine) info.append(handleLine);
 
     if (person.bio) {
       const bio = document.createElement('p');

@@ -12,11 +12,9 @@
   // 메뉴(분류·항목) 나누기는 settings-nav.js 가 한다(67일차)
 
   // ----- 내 프로필 읽기 -----
-  const { data: profile, error } = await db
-    .from('profiles')
-    .select('id, nickname, is_private')
-    .eq('id', session.user.id)
-    .maybeSingle();
+  const { data: profile, error } = await selectProfilesWithUsername('id, nickname, is_private', function (q) {
+    return q.eq('id', session.user.id).maybeSingle();
+  }, ', username, username_changed_at');
 
   if (error || !profile) {
     errorBox.textContent = t('settings.load_failed');
@@ -72,6 +70,109 @@
     nicknameMessage.className = 'form-message ok';
     nicknameMessage.textContent = t('settings.saved');
   });
+
+  // ----- 99일차 계정: 아이디(@username) -----
+  const usernameForm = document.getElementById('username-form');
+  const usernameInput = document.getElementById('username');
+  const usernameBtn = document.getElementById('username-btn');
+  const usernameMessage = document.getElementById('username-message');
+  const USERNAME_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
+
+  function nextUsernameChange(changedAt) {
+    if (!changedAt) return null;
+    const next = new Date(new Date(changedAt).getTime() + USERNAME_WAIT_MS);
+    return next > new Date() ? next : null;
+  }
+  function formatWhen(d) {
+    return d.toLocaleString(typeof dateLocale === 'function' ? dateLocale() : undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+  function showUsernameWait(changedAt) {
+    const next = nextUsernameChange(changedAt);
+    if (!next) return false;
+    usernameMessage.className = 'form-message';
+    usernameMessage.textContent = t('settings.username_too_soon', { date: formatWhen(next) });
+    return true;
+  }
+
+  if (!profile.username) {
+    // SQL 실행 전: 아이디 항목을 감춘다
+    document.querySelectorAll('a.settings-row[href$="item=username"]').forEach(function (a) {
+      if (a.parentElement) a.parentElement.remove();
+    });
+  } else {
+    let currentUsername = profile.username;
+    let changedAt = profile.username_changed_at;
+    usernameInput.value = currentUsername;
+    setSettingValue('username', '@' + currentUsername);
+    showUsernameWait(changedAt);
+
+    // 대문자·공백·앞의 @ 는 바로 정리(아이디는 소문자만)
+    usernameInput.addEventListener('input', function () {
+      const cleaned = usernameInput.value.toLowerCase().replace(/\s+/g, '').replace(/^@+/, '');
+      if (cleaned !== usernameInput.value) usernameInput.value = cleaned;
+    });
+
+    usernameForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      usernameMessage.className = 'form-message';
+      const wanted = usernameInput.value.trim().toLowerCase().replace(/^@+/, '');
+
+      if (wanted === currentUsername) {
+        usernameMessage.textContent = t('settings.username_same');
+        return;
+      }
+      if (!USERNAME_RE.test(wanted)) {
+        usernameMessage.textContent = t('settings.username_format');
+        return;
+      }
+      if (/^\.|\.$|\.\./.test(wanted)) {
+        usernameMessage.textContent = t('settings.username_dots');
+        return;
+      }
+      if (USERNAME_RESERVED.indexOf(wanted) !== -1) {
+        usernameMessage.textContent = t('settings.username_reserved');
+        return;
+      }
+      if (showUsernameWait(changedAt)) return;
+
+      usernameBtn.disabled = true;
+      const { data: other } = await db.from('profiles').select('id').eq('username', wanted).neq('id', profile.id).maybeSingle();
+      if (other) {
+        usernameBtn.disabled = false;
+        usernameMessage.textContent = t('settings.username_taken');
+        return;
+      }
+      if (!confirm(t('settings.username_confirm', { name: wanted }))) {
+        usernameBtn.disabled = false;
+        return;
+      }
+
+      const { data: updated, error: updateError } = await db
+        .from('profiles')
+        .update({ username: wanted })
+        .eq('id', profile.id)
+        .select('username, username_changed_at')
+        .maybeSingle();
+      usernameBtn.disabled = false;
+
+      if (updateError || !updated) {
+        const text = updateError ? (updateError.message || '') : '';
+        if (updateError && updateError.code === '23505') usernameMessage.textContent = t('settings.username_taken');
+        else if (text.indexOf('username_too_soon') !== -1) usernameMessage.textContent = t('settings.username_too_soon_any');
+        else if (text.indexOf('username_reserved') !== -1) usernameMessage.textContent = t('settings.username_reserved');
+        else if (updateError && updateError.code === '23514') usernameMessage.textContent = t('settings.username_format');
+        else usernameMessage.textContent = t('settings.username_failed');
+        return;
+      }
+
+      currentUsername = updated.username;
+      changedAt = updated.username_changed_at;
+      usernameInput.value = currentUsername;
+      setSettingValue('username', '@' + currentUsername);
+      usernameMessage.className = 'form-message ok';
+      usernameMessage.textContent = t('settings.saved');
+    });
+  }
 
   // ----- 개인정보 보호: 공개 / 비공개 -----
   const privacyStatus = document.getElementById('privacy-status');
