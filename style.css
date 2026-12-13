@@ -3018,7 +3018,7 @@ body.soon { background: var(--bg-color); min-height: 100vh; display: flex; flex-
 .soon-head { grid-area: head; text-align: center; }
 .soon-brand { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 18px; font-weight: 800; font-size: 22px; color: var(--header-text); }
 .soon-brand img { border-radius: 10px; }
-.soon-title { margin: 0; font-size: clamp(30px, 4.2vw, 50px); line-height: 1.18; letter-spacing: -0.02em; font-weight: 800; color: var(--header-text); word-break: keep-all; }
+.soon-title { text-wrap: balance; margin: 0; font-size: clamp(30px, 4.2vw, 50px); line-height: 1.18; letter-spacing: -0.02em; font-weight: 800; color: var(--header-text); word-break: keep-all; }
 .soon-grad { background: linear-gradient(90deg, #b0742a, #6a4c1c); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .soon-collage { grid-area: collage; position: relative; height: 420px; margin-top: 28px; }
 .soon-card {
