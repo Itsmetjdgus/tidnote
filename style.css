@@ -2864,7 +2864,7 @@ a.pcard-stat:hover span { text-decoration: underline; }
 /* 100일차: 도구줄 + 고르는 줄 */
 .editor-bar {
   position: sticky;
-  top: 0;
+  top: var(--sticky-top, 0px); /* 102일차: 헤더 높이(editor.js 가 잰다) */
   z-index: 3;
   background: white;
 }
