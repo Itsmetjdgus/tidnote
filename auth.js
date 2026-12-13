@@ -53,7 +53,7 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
       if (typeof createEmailCodeForm === 'function') {
         const old = document.getElementById('login-code-box');
         if (old) old.remove();
-        const box = createEmailCodeForm(email, { waitFirst: 0, onVerified: function () { window.location.href = 'index.html'; } });
+        const box = createEmailCodeForm(email, { waitFirst: 0, onVerified: function () { window.location.href = 'welcome.html'; } });
         box.id = 'login-code-box';
         document.getElementById('login-form').after(box);
       } else {

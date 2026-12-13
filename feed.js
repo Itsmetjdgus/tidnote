@@ -93,6 +93,64 @@ function renderCategoryBar(rawQuery, cats, tag, view) {
   if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
+// 101일차: 로그인했을 때 내 관심 주제(user_preferences)를 읽어
+//   ① 카테고리 줄 [전체] 바로 뒤에 [★ 관심 주제] 칩(누르면 관심 주제 카테고리를 한 번에 고른다)
+//   ② 아직 프로필 설정(온보딩)을 안 했으면 목록 위에 안내 띠(닫으면 이 기기에서는 다시 안 뜸)
+// SQL 실행 전(표 없음)이면 아무것도 하지 않는다.
+const WELCOME_NUDGE_KEY = 'tidnote_welcome_nudge_off';
+async function loadHomePrefs(session, rawQuery, cats, tag, view) {
+  let row = null;
+  try {
+    const { data, error } = await db.from('user_preferences').select('interests, onboarded_at').eq('user_id', session.user.id).maybeSingle();
+    if (error) return;
+    row = data;
+  } catch (e) {
+    return;
+  }
+  const interests = row && Array.isArray(row.interests) ? row.interests.filter(isCategory) : [];
+  const bar = document.getElementById('category-bar');
+  const first = bar && bar.firstElementChild;
+  if (first && interests.length) {
+    const same = interests.length === cats.length && interests.every(function (c) { return cats.indexOf(c) !== -1; });
+    const a = document.createElement('a');
+    a.className = 'chip chip-interest' + (same ? ' chip-on' : '');
+    a.href = feedUrl(rawQuery, same ? [] : interests, tag, view);
+    a.textContent = '★ ' + t('feed.my_interests');
+    a.title = interests.map(categoryLabel).join(', ');
+    a.setAttribute('aria-pressed', same ? 'true' : 'false');
+    a.setAttribute('role', 'button');
+    first.after(a);
+  }
+  let off = false;
+  try { off = localStorage.getItem(WELCOME_NUDGE_KEY) === '1'; } catch (e) {}
+  if ((row && row.onboarded_at) || off) return;
+  const anchorEl = document.getElementById('feed-tabs');
+  if (!anchorEl) return;
+  const box = document.createElement('div');
+  box.className = 'welcome-nudge';
+  box.setAttribute('role', 'region');
+  box.setAttribute('aria-label', t('nudge.label'));
+  const text = document.createElement('p');
+  const strong = document.createElement('strong');
+  strong.textContent = t('nudge.title');
+  text.append(strong, ' ' + t('nudge.desc'));
+  const go = document.createElement('a');
+  go.className = 'side-btn';
+  go.href = 'welcome.html';
+  go.textContent = t('nudge.go');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'welcome-nudge-close';
+  close.textContent = '×';
+  close.setAttribute('aria-label', t('nudge.close'));
+  close.addEventListener('click', function () {
+    try { localStorage.setItem(WELCOME_NUDGE_KEY, '1'); } catch (e) {}
+    box.remove();
+  });
+  box.append(text, go, close);
+  anchorEl.before(box);
+}
+
 // 해시태그로 보고 있을 때, 목록 위에 "#태그 의 글 · 태그 해제" 줄을 보여 준다
 function renderTagFilter(rawQuery, cats, tag, view) {
   const box = document.getElementById('tag-filter');
@@ -140,6 +198,7 @@ async function loadPosts() {
   if (session) renderFeedTabs(view);
   renderCategoryBar(rawQuery, cats, tag, view);
   renderTagFilter(rawQuery, cats, tag, view);
+  if (session) loadHomePrefs(session, rawQuery, cats, tag, view); // 101일차: 관심 주제 칩, 프로필 설정 안내 띠
 
   // 팔로잉 보기: 내가 승인받은 팔로우 상대의 id (최근에 팔로우한 순, 최대 FOLLOW_LIMIT명)
   let followingIds = null;

@@ -192,12 +192,9 @@ function showSignupModal() {
       return;
     }
 
+    // 101일차: 가입이 끝나면 프로필 설정(온보딩) 화면으로
     if (data.session) {
-      if (onLoginPage) {
-        window.location.href = 'index.html';
-      } else {
-        window.location.reload();
-      }
+      window.location.href = 'welcome.html';
       return;
     }
 
@@ -212,8 +209,7 @@ function showSignupModal() {
       const otp = createEmailCodeForm(address, {
         note: t('otp.existing_hint'),
         onVerified: function () {
-          if (onLoginPage) window.location.href = 'index.html';
-          else window.location.reload();
+          window.location.href = 'welcome.html'; // 101일차
         },
       });
       form.after(otp);

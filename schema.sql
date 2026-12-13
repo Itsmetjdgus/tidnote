@@ -3114,3 +3114,145 @@ end;
 $$;
 
 notify pgrst, 'reload schema';
+
+-- 101일차 (2026-12-10): 가입 후 프로필 설정(온보딩) + 관심 주제
+-- 실행 순서: 이 블록 전체 실행 → 확인 SQL → 코드 병합(푸시)
+-- 관심 주제는 본인만 읽고 쓴다(다른 사람에게 보이지 않음). 쓰는 곳: 사람 추천(내 관심 주제로 글을 쓰는 사람을 먼저),
+-- 홈의 "관심 주제" 칩. 조회·체류 같은 행동 기록은 여전히 모으지 않는다.
+
+-- 1) 관심 주제 표: 공용 카테고리 9개 중 최대 5개, 온보딩을 마친(또는 건너뛴) 시각
+create table if not exists user_preferences (
+  user_id uuid primary key default auth.uid() references profiles(id) on delete cascade,
+  interests text[] not null default '{}',
+  onboarded_at timestamptz,
+  updated_at timestamptz not null default now(),
+  constraint user_preferences_interests_valid check (
+    interests <@ array['daily','travel','food','language','it','hobby','study','culture','etc']::text[]
+    and cardinality(interests) <= 5
+  )
+);
+
+alter table user_preferences enable row level security;
+
+drop policy if exists "users read own preferences" on user_preferences;
+create policy "users read own preferences"
+  on user_preferences for select to authenticated
+  using (auth.uid() = user_id);
+drop policy if exists "users add own preferences" on user_preferences;
+create policy "users add own preferences"
+  on user_preferences for insert to authenticated
+  with check (auth.uid() = user_id);
+drop policy if exists "users edit own preferences" on user_preferences;
+create policy "users edit own preferences"
+  on user_preferences for update to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "users delete own preferences" on user_preferences;
+create policy "users delete own preferences"
+  on user_preferences for delete to authenticated
+  using (auth.uid() = user_id);
+revoke all on user_preferences from anon;
+
+-- 2) 저장 전 정리: 중복 제거·정렬, 수정 시각, 온보딩 시각은 한 번 찍히면 지워지지 않게
+create or replace function public.prepare_user_preferences()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.interests := coalesce(array(select distinct x from unnest(new.interests) x where x is not null order by 1), '{}');
+  new.updated_at := now();
+  if tg_op = 'UPDATE' and old.onboarded_at is not null then
+    new.onboarded_at := old.onboarded_at;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists prepare_user_preferences on user_preferences;
+create trigger prepare_user_preferences
+  before insert or update on user_preferences
+  for each row execute function public.prepare_user_preferences();
+
+revoke all on function public.prepare_user_preferences() from public, anon, authenticated;
+
+-- 3) 사람 추천: "비슷한 주제" 판단에 내가 쓴 글의 카테고리 + 내 관심 주제를 함께 쓴다(나머지는 95일차와 같음)
+create or replace function public.get_suggested_people(p_limit integer default 30)
+returns table (id uuid, nickname text, avatar_path text, bio text, is_private boolean, reason text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with me as (
+    select auth.uid() as uid
+  ),
+  excluded as (
+    select (select uid from me) as id
+    union select f.following_id from public.follows f where f.follower_id = (select uid from me)
+    union select b.blocked_id from public.blocks b where b.blocker_id = (select uid from me)
+    union select b.blocker_id from public.blocks b where b.blocked_id = (select uid from me)
+    union select s.user_id from public.suspensions s where s.until is null or s.until > now()
+    union select u.id from auth.users u where u.banned_until > now()
+  ),
+  my_cats as (
+    select coalesce(array_agg(distinct x.c), '{}') as cats
+    from (
+      select unnest(p.categories) as c from public.posts p where p.author_id = (select uid from me)
+      union
+      select unnest(up.interests) from public.user_preferences up where up.user_id = (select uid from me)
+    ) x
+  ),
+  follows_you as (
+    select f.follower_id as id, 1000 as score, 'follows_you' as reason
+    from public.follows f
+    where f.following_id = (select uid from me) and f.status = 'accepted'
+  ),
+  mutual as (
+    select f2.following_id as id,
+           800 + least(count(distinct f1.following_id), 20)::integer * 10 as score,
+           'mutual' as reason
+    from public.follows f1
+    join public.follows f2 on f2.follower_id = f1.following_id and f2.status = 'accepted'
+    where f1.follower_id = (select uid from me) and f1.status = 'accepted'
+    group by f2.following_id
+    having count(distinct f1.following_id) >= 2
+  ),
+  active as (
+    select p.author_id as id,
+           case when bool_or(p.categories && (select cats from my_cats)) then 500 else 300 end + least(count(*), 50)::integer * 5 as score,
+           case when bool_or(p.categories && (select cats from my_cats)) then 'similar' else 'active' end as reason
+    from public.posts p
+    where p.created_at > now() - interval '30 days'
+      and public.can_view_author(p.author_id)
+    group by p.author_id
+  ),
+  newbies as (
+    select pr.id, 100 as score, 'new' as reason
+    from public.profiles pr
+    where pr.created_at > now() - interval '14 days'
+  ),
+  everyone as (
+    select pr.id, 0 as score, 'member' as reason from public.profiles pr
+  ),
+  cand as (
+    select * from follows_you
+    union all select * from mutual
+    union all select * from active
+    union all select * from newbies
+    union all select * from everyone
+  ),
+  ranked as (
+    select c.id, max(c.score) as score, (array_agg(c.reason order by c.score desc))[1] as reason
+    from cand c
+    where c.id is not null
+      and not exists (select 1 from excluded e where e.id = c.id)
+    group by c.id
+  )
+  select pr.id, pr.nickname, pr.avatar_path, pr.bio, pr.is_private, r.reason
+  from ranked r
+  join public.profiles pr on pr.id = r.id
+  order by r.score desc, pr.created_at desc
+  limit least(greatest(coalesce(p_limit, 30), 1), 50);
+$$;
+
+notify pgrst, 'reload schema';
