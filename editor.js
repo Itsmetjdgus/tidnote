@@ -90,7 +90,16 @@ function setupEditor(textarea, getImages) {
   count.className = 'editor-count';
   status.append(limitMsg, count);
 
-  wrap.append(tabs, toolbar, linkRow, area, preview, help, status);
+  // 100일차: 크기·색·형광펜·정렬을 고르는 줄(도구줄 바로 아래에 펼침. 폰에서 도구줄이 옆으로 밀려도 잘리지 않게)
+  const fxRow = document.createElement('div');
+  fxRow.className = 'editor-fxrow';
+  fxRow.hidden = true;
+  fxRow.setAttribute('role', 'group');
+  const bar = document.createElement('div');
+  bar.className = 'editor-bar';
+  bar.append(toolbar, fxRow);
+
+  wrap.append(tabs, bar, linkRow, area, preview, help, status);
 
   // ===================== 기호 글 → 편집 칸 =====================
   function images() { return getImages ? getImages() : []; }
@@ -117,6 +126,11 @@ function setupEditor(textarea, getImages) {
 
   function lineDiv(text) {
     const div = document.createElement('div');
+    const al = MD_ALIGN.exec(text);
+    if (al) {
+      div.className = 'md-align-' + al[1];
+      text = al[2];
+    }
     if (text === '') div.append(document.createElement('br'));
     else mdAppendInline(div, text);
     return div;
@@ -138,7 +152,9 @@ function setupEditor(textarea, getImages) {
       } else if ((m = MD_HEAD.exec(line))) {
         const h = document.createElement(m[1].length === 2 ? 'h3' : 'h4');
         h.className = m[1].length === 2 ? 'md-h' : 'md-sub';
-        mdAppendInline(h, m[2]);
+        const al = MD_ALIGN.exec(m[2]);
+        if (al) h.classList.add('md-align-' + al[1]);
+        mdAppendInline(h, al ? al[2] : m[2]);
         frag.append(h);
         i++;
       } else if (MD_QUOTE.test(line)) {
@@ -170,12 +186,35 @@ function setupEditor(textarea, getImages) {
   // ===================== 편집 칸 → 기호 글 =====================
   const BLOCK_TAGS = { DIV: 1, P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, BLOCKQUOTE: 1, UL: 1, OL: 1, LI: 1, HR: 1, FIGURE: 1, PRE: 1, SECTION: 1, ARTICLE: 1 };
 
-  // 글자 서식(굵게·기울임·취소선·링크)을 기호로
-  function inlineText(node) {
+  // 100일차: 꾸미기(색·형광펜·크기·밑줄). 편집 칸에서는 <span class="md-fx" data-md="red lg">
+  function fxKeysOf(el) {
+    if (!el || el.nodeType !== 1) return null;
+    if (el.tagName === 'U') return ['u'];
+    if (el.tagName === 'SPAN' && el.classList.contains('md-fx')) return mdFxKeys(el.dataset.md || '') || [];
+    return null;
+  }
+  // 바깥 꾸미기 + 안쪽 꾸미기(같은 종류는 안쪽이 이김)
+  function mergeFx(outer, inner) {
+    const byKind = {};
+    outer.concat(inner).forEach(function (k) { byKind[MD_FX[k][0]] = k; });
+    return MD_FX_ORDER.filter(function (k) { return byKind[k]; }).map(function (k) { return byKind[k]; });
+  }
+  // 글자 조각에 꾸미기 기호를 씌운다. 꾸미기는 글자 조각에만 씌워서 기호가 겹치지(중첩) 않게 한다
+  // 띄어쓰기도 함께 감싼다(형광펜이 단어 사이에서 끊기지 않게). 줄바꿈은 줄마다 따로
+  function wrapFx(text, fx) {
+    if (!fx || fx.length === 0) return text;
+    return text.split('\n').map(function (piece) {
+      return piece === '' ? piece : '{{' + fx.join(' ') + '|' + piece + '}}';
+    }).join('\n');
+  }
+
+  // 글자 서식(굵게·기울임·취소선·링크·꾸미기)을 기호로
+  function inlineText(node, fx) {
+    fx = fx || [];
     let out = '';
     node.childNodes.forEach(function (n) {
       if (n.nodeType === 3) {
-        out += n.nodeValue.replace(/ /g, ' ').replace(/​/g, '');
+        out += wrapFx(n.nodeValue.replace(/ /g, ' ').replace(/​/g, ''), fx);
         return;
       }
       if (n.nodeType !== 1) return;
@@ -186,10 +225,15 @@ function setupEditor(textarea, getImages) {
       }
       if (BLOCK_TAGS[tag]) {
         // 줄 안에 끼어든 블록(붙여넣기 등)은 줄을 나눠서 글자만
-        out += '\n' + inlineText(n) + '\n';
+        out += '\n' + inlineText(n, fx) + '\n';
         return;
       }
-      const inner = inlineText(n);
+      const own = fxKeysOf(n);
+      if (own) {
+        out += inlineText(n, mergeFx(fx, own));
+        return;
+      }
+      const inner = inlineText(n, fx);
       if (inner.trim() === '') {
         out += inner;
         return;
@@ -213,6 +257,19 @@ function setupEditor(textarea, getImages) {
       out += lead + s + trail;
     });
     return out;
+  }
+
+  // 100일차: 줄 정렬(가운데·오른쪽)
+  function alignOf(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.classList.contains('md-align-center')) return 'center';
+    if (el.classList.contains('md-align-right')) return 'right';
+    const ta = el.style && el.style.textAlign;
+    return ta === 'center' || ta === 'right' ? ta : '';
+  }
+  function alignPrefix(el) {
+    const a = alignOf(el);
+    return a ? '{{' + a + '}}' : '';
   }
 
   function oneLine(text) {
@@ -244,9 +301,9 @@ function setupEditor(textarea, getImages) {
       } else if (tag === 'HR') {
         lines.push('---');
       } else if (tag === 'H3' || tag === 'H1' || tag === 'H2') {
-        lines.push('## ' + oneLine(inlineText(n)));
+        lines.push('## ' + alignPrefix(n) + oneLine(inlineText(n)));
       } else if (tag === 'H4' || tag === 'H5' || tag === 'H6') {
-        lines.push('### ' + oneLine(inlineText(n)));
+        lines.push('### ' + alignPrefix(n) + oneLine(inlineText(n)));
       } else if (tag === 'BLOCKQUOTE') {
         const inner = [];
         blockLines(n, inner);
@@ -273,7 +330,8 @@ function setupEditor(textarea, getImages) {
         } else {
           let text = inlineText(n);
           if (text.endsWith('\n')) text = text.slice(0, -1); // 줄 끝의 <br>(빈 줄 표시)
-          text.split('\n').forEach(function (l) { lines.push(l); });
+          const pre = alignPrefix(n);
+          text.split('\n').forEach(function (l) { lines.push(pre && l.trim() !== '' ? pre + l : l); });
         }
       }
     });
@@ -803,6 +861,243 @@ function setupEditor(textarea, getImages) {
     }
   });
 
+
+  // ===================== 100일차: 꾸미기(크기·색·형광펜·밑줄)·정렬·서식 지우기 =====================
+  const FX_MARK = 'tidnote-fx-mark';
+  let flashTimer = null;
+  function flash(text) {
+    limitMsg.textContent = text + ' ';
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { limitMsg.textContent = ''; }, 4000);
+  }
+  function unwrapEl(el) {
+    const parent = el.parentNode;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+  }
+  function setFx(el, keys) {
+    if (!keys || keys.length === 0) {
+      unwrapEl(el);
+      return null;
+    }
+    el.className = mdFxClasses(keys);
+    el.dataset.md = keys.join(' ');
+    return el;
+  }
+  function withKind(keys, kind, key) {
+    const out = keys.filter(function (k) { return MD_FX[k][0] !== kind; });
+    if (key) out.push(key);
+    return mdFxKeys(out.join(' ')) || [];
+  }
+  function hasContent(frag) {
+    return frag.textContent !== '' || !!frag.querySelector('br, img, figure');
+  }
+
+  // 선택한 글자에 꾸미기를 적용한다. kind: 'size' | 'color' | 'hl' | 'u' | 'all'(모두 지우기), key: 이름 또는 null(그 종류 지우기)
+  // 방법: 브라우저가 선택 영역을 줄마다 <font face=표시>로 감싸게 한 뒤(여러 줄 선택도 정확히 나눠 줌),
+  // 그 표시를 둘러싼 예전 꾸미기 칸을 앞·뒤로 쪼개고, 표시 자리를 새 꾸미기 칸(span.md-fx)으로 바꾼다.
+  function applyFx(kind, key) {
+    focusArea();
+    const s = window.getSelection();
+    if (!s.rangeCount || s.getRangeAt(0).collapsed || !inArea(s.anchorNode)) {
+      flash(t('editor.select_first'));
+      return;
+    }
+    if (kind === 'all') document.execCommand('removeFormat', false, null);
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('fontName', false, FX_MARK);
+    const marks = Array.from(area.querySelectorAll('font[face="' + FX_MARK + '"]'));
+    const made = [];
+    marks.forEach(function (m) {
+      let inherited = [];
+      let anc = m.parentNode;
+      while (anc && anc !== area && !BLOCK_TAGS[anc.tagName]) {
+        const parent = anc.parentNode;
+        const own = fxKeysOf(anc);
+        if (own) {
+          const r1 = document.createRange();
+          r1.setStart(anc, 0);
+          r1.setEndBefore(m);
+          const before = r1.extractContents();
+          const r2 = document.createRange();
+          r2.setStartAfter(m);
+          r2.setEnd(anc, anc.childNodes.length);
+          const after = r2.extractContents();
+          if (hasContent(before)) {
+            const c = anc.cloneNode(false);
+            c.append(before);
+            parent.insertBefore(c, anc);
+          }
+          if (hasContent(after)) {
+            const c = anc.cloneNode(false);
+            c.append(after);
+            parent.insertBefore(c, anc.nextSibling);
+          }
+          inherited = mergeFx(own, inherited); // 가까운 칸이 이김
+          unwrapEl(anc);
+        }
+        anc = parent;
+      }
+      m.querySelectorAll('span.md-fx, u').forEach(function (d) {
+        if (!d.parentNode) return;
+        if (d.tagName === 'U') {
+          if (kind === 'all' || kind === 'u') unwrapEl(d);
+          return;
+        }
+        setFx(d, kind === 'all' ? [] : withKind(fxKeysOf(d) || [], kind, null));
+      });
+      const keys = kind === 'all' ? [] : withKind(inherited, kind, key);
+      const span = document.createElement('span');
+      while (m.firstChild) span.append(m.firstChild);
+      m.parentNode.replaceChild(span, m);
+      if (span.textContent === '') {
+        unwrapEl(span);
+        return;
+      }
+      if (setFx(span, keys)) made.push(span);
+    });
+    // 같은 꾸미기 칸이 나란히 붙으면 합친다(기호를 짧게)
+    made.forEach(function (el) {
+      const prev = el.previousSibling;
+      if (prev && prev.nodeType === 1 && prev.tagName === 'SPAN' && prev.classList.contains('md-fx') && prev.dataset.md === el.dataset.md) {
+        while (el.firstChild) prev.append(el.firstChild);
+        el.remove();
+      }
+    });
+    const alive = made.filter(function (el) { return el.isConnected; });
+    if (alive.length) {
+      const r = document.createRange();
+      r.setStartBefore(alive[0]);
+      r.setEndAfter(alive[alive.length - 1]);
+      restoreSelection(r);
+    }
+    normalizeTop();
+    sync();
+    paintTools();
+  }
+
+  function fxAtCaret() {
+    const s = window.getSelection();
+    if (!s.rangeCount || !inArea(s.anchorNode)) return [];
+    let n = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode;
+    let keys = [];
+    const chain = [];
+    while (n && n !== area) {
+      const own = fxKeysOf(n);
+      if (own) chain.unshift(own);
+      n = n.parentNode;
+    }
+    chain.forEach(function (k) { keys = mergeFx(keys, k); });
+    return keys;
+  }
+  function kindAtCaret(kind) {
+    return fxAtCaret().filter(function (k) { return MD_FX[k][0] === kind; })[0] || null;
+  }
+  function toggleUnderline() {
+    applyFx('u', kindAtCaret('u') ? null : 'u');
+  }
+
+  // 정렬: 고른 줄(보통 줄·제목)에 적용. 인용·목록 안은 그대로
+  function setAlign(where) {
+    focusArea();
+    const blocks = selectedTopBlocks();
+    blocks.forEach(function (b) {
+      if (!b || b.nodeType !== 1 || !/^(DIV|P|H3|H4)$/.test(b.tagName)) return;
+      b.classList.remove('md-align-center', 'md-align-right');
+      b.style.textAlign = '';
+      if (!b.getAttribute('style')) b.removeAttribute('style');
+      if (where === 'center' || where === 'right') b.classList.add('md-align-' + where);
+      if (!b.className) b.removeAttribute('class');
+    });
+    sync();
+    paintTools();
+  }
+
+  // 고르는 줄(팔레트)
+  let fxOpen = null;
+  function closeFx(back) {
+    if (!fxOpen) return;
+    const btn = buttons[fxOpen];
+    fxOpen = null;
+    fxRow.hidden = true;
+    fxRow.replaceChildren();
+    Object.keys(FX_MENUS).forEach(function (k) { if (buttons[k]) buttons[k].setAttribute('aria-expanded', 'false'); });
+    if (back && btn) btn.focus();
+  }
+  const FX_MENUS = {
+    size: {
+      label: 'editor.size',
+      items: [['sm', 'editor.size_sm'], [null, 'editor.size_normal'], ['lg', 'editor.size_lg'], ['xl', 'editor.size_xl']],
+      apply: function (key) { applyFx('size', key); },
+    },
+    color: {
+      label: 'editor.color',
+      items: [[null, 'editor.color_default'], ['red', 'editor.c_red'], ['orange', 'editor.c_orange'], ['green', 'editor.c_green'],
+        ['blue', 'editor.c_blue'], ['purple', 'editor.c_purple'], ['gray', 'editor.c_gray']],
+      apply: function (key) { applyFx('color', key); },
+    },
+    hl: {
+      label: 'editor.hl',
+      items: [[null, 'editor.hl_none'], ['hl', 'editor.hl_yellow'], ['hl-green', 'editor.hl_green'], ['hl-pink', 'editor.hl_pink'], ['hl-blue', 'editor.hl_blue']],
+      apply: function (key) { applyFx('hl', key); },
+    },
+    align: {
+      label: 'editor.align',
+      items: [['left', 'editor.align_left'], ['center', 'editor.align_center'], ['right', 'editor.align_right']],
+      apply: function (key) { setAlign(key); },
+    },
+  };
+  function openFx(name) {
+    if (fxOpen === name) {
+      closeFx(true);
+      return;
+    }
+    closeFx(false);
+    linkRow.hidden = true;
+    const menu = FX_MENUS[name];
+    savedRange = saveSelection() || savedRange;
+    fxOpen = name;
+    fxRow.setAttribute('aria-label', t(menu.label));
+    const title = document.createElement('span');
+    title.className = 'editor-fxrow-title';
+    title.textContent = t(menu.label);
+    fxRow.append(title);
+    const current = name === 'align' ? (alignOf(topBlockAt(window.getSelection().anchorNode)) || 'left') : kindAtCaret(name);
+    menu.items.forEach(function (item) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fx-opt fx-opt-' + name + (item[0] ? ' fx-' + item[0] : ' fx-none');
+      b.textContent = name === 'color' || name === 'hl' ? t('editor.fx_sample') : t(item[1]);
+      b.setAttribute('aria-label', t(item[1]));
+      b.title = t(item[1]);
+      if (item[0] === current || (!item[0] && !current && name !== 'align')) b.setAttribute('aria-pressed', 'true');
+      else b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      b.addEventListener('click', function () {
+        if (savedRange) restoreSelection(savedRange);
+        menu.apply(item[0]);
+        closeFx(false);
+      });
+      fxRow.append(b);
+    });
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'fx-close';
+    close.textContent = '×';
+    close.setAttribute('aria-label', t('common.close'));
+    close.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    close.addEventListener('click', function () { closeFx(true); });
+    fxRow.append(close);
+    fxRow.hidden = false;
+    buttons[name].setAttribute('aria-expanded', 'true');
+  }
+  fxRow.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeFx(true);
+    }
+  });
+
   // ===================== 도구 단추 =====================
   const buttons = {};
   function addButton(name, glyph, keyName, shortcut, onClick, glyphClass) {
@@ -833,6 +1128,15 @@ function setupEditor(textarea, getImages) {
   addButton('bold', 'B', 'editor.bold', 'Ctrl+B', function () { exec('bold'); }, 'tool-bold');
   addButton('italic', 'I', 'editor.italic', 'Ctrl+I', function () { exec('italic'); }, 'tool-italic');
   addButton('strike', 'S', 'editor.strike', null, function () { exec('strikeThrough'); }, 'tool-strike');
+  addButton('underline', 'U', 'editor.underline', 'Ctrl+U', toggleUnderline, 'tool-underline');
+  addGap();
+  ['size', 'color', 'hl', 'align'].forEach(function (name) {
+    const glyph = { size: 'Aa', color: 'A', hl: 'ab', align: '≡' }[name];
+    const b = addButton(name, glyph, FX_MENUS[name].label, null, function () { openFx(name); }, 'tool-' + name);
+    b.setAttribute('aria-haspopup', 'true');
+    b.setAttribute('aria-expanded', 'false');
+  });
+  addButton('clear', 'Tx', 'editor.clear', null, function () { applyFx('all', null); }, 'tool-clear');
   addGap();
   addButton('heading', null, 'editor.heading', null, function () { toggleBlock('heading'); });
   addButton('subheading', null, 'editor.subheading', null, function () { toggleBlock('subheading'); });
@@ -869,7 +1173,12 @@ function setupEditor(textarea, getImages) {
       subheading: tag === 'H4',
       quote: tag === 'BLOCKQUOTE',
       link: !!(s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode).closest('a')),
+      underline: !!kindAtCaret('u'),
     };
+    // 색·형광펜 단추에 지금 색을 보여 준다
+    if (buttons.color) buttons.color.dataset.current = kindAtCaret('color') || '';
+    if (buttons.hl) buttons.hl.dataset.current = kindAtCaret('hl') || '';
+    if (buttons.align) buttons.align.dataset.current = alignOf(block) || '';
     Object.keys(on).forEach(function (k) {
       if (!buttons[k]) return;
       buttons[k].classList.toggle('on', on[k]);
@@ -889,6 +1198,11 @@ function setupEditor(textarea, getImages) {
     if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyK') {
       e.preventDefault();
       openLink();
+      return;
+    }
+    if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyU') {
+      e.preventDefault();
+      toggleUnderline();
       return;
     }
     if (mod && !e.altKey && !e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyI')) {
@@ -967,6 +1281,7 @@ function setupEditor(textarea, getImages) {
     preview.hidden = !on;
     area.hidden = on;
     toolbar.hidden = on;
+    if (on) closeFx(false);
     help.hidden = on;
     if (on) {
       linkRow.hidden = true;
