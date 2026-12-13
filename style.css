@@ -3000,3 +3000,95 @@ main.welcome-main { max-width: 560px; }
 .welcome-form .username-field input { padding: 10px 10px 10px 2px; font-family: inherit; font-size: 16px; }
 .welcome-group { display: flex; flex-direction: column; gap: 6px; }
 .welcome-form .form-message:empty { margin: 0; min-height: 0; }
+
+/* 104일차: 베타 오픈 전 안내 페이지(soon.html) — 인스타그램 첫 화면처럼 왼쪽 소개 + 오른쪽 안내 */
+body.soon { background: var(--bg-color); min-height: 100vh; display: flex; flex-direction: column; }
+.soon-main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 420px);
+  grid-template-areas: "head panel" "collage panel";
+  grid-template-rows: auto 1fr;
+  column-gap: 56px;
+  padding: 48px max(5vw, 16px) 24px;
+}
+.soon-head { grid-area: head; text-align: center; }
+.soon-brand { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 18px; font-weight: 800; font-size: 22px; color: var(--header-text); }
+.soon-brand img { border-radius: 10px; }
+.soon-title { margin: 0; font-size: clamp(30px, 4.2vw, 50px); line-height: 1.18; letter-spacing: -0.02em; font-weight: 800; color: var(--header-text); word-break: keep-all; }
+.soon-grad { background: linear-gradient(90deg, #b0742a, #6a4c1c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.soon-collage { grid-area: collage; position: relative; height: 420px; margin-top: 28px; }
+.soon-card {
+  position: absolute;
+  width: 238px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(60, 45, 20, 0.12);
+}
+.soon-card-1 { left: 50%; top: 8px; transform: translateX(-50%); z-index: 3; }
+.soon-card-2 { left: calc(50% - 250px); top: 54px; transform: rotate(-7deg); z-index: 2; }
+.soon-card-3 { left: calc(50% + 22px); top: 64px; transform: translateX(0) rotate(7deg); z-index: 1; margin-left: 0; }
+.soon-card-3 { left: calc(50% + 40px); }
+.soon-photo { display: block; width: 100%; height: 150px; }
+.soon-card-body { padding: 10px 14px 14px; }
+.soon-card h3 { margin: 6px 0 4px; font-size: 16px; color: var(--header-text); }
+.soon-who { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--text-gray); }
+.soon-av { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--tint); color: var(--tint-text); align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.soon-av-2 { background: #dcefe2; color: #2f5d40; }
+.soon-av-3 { background: #f3e2c8; color: #6a4c1c; }
+.soon-ex { margin: 0; font-size: 13px; color: var(--text-gray); line-height: 1.5; }
+.soon-like { display: flex; align-items: center; gap: 4px; margin: 8px 0 0; font-size: 13px; color: var(--text-gray); }
+.soon-chip { position: absolute; margin: 0; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; box-shadow: 0 6px 16px rgba(60, 45, 20, 0.14); z-index: 4; display: inline-flex; align-items: center; gap: 6px; }
+.soon-chip-1 { left: calc(50% - 230px); top: 22px; background: #fff; color: #6a4c1c; transform: rotate(-6deg); }
+.soon-chip-2 { left: calc(50% + 150px); top: 300px; background: #c42a52; color: #fff; }
+.soon-panel {
+  grid-area: panel;
+  align-self: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 36px 32px;
+  text-align: center;
+}
+.soon-logo { display: block; margin: 0 auto 6px; border-radius: 14px; }
+.soon-word { margin: 0; font-size: 26px; font-weight: 800; color: var(--header-text); letter-spacing: -0.01em; }
+.soon-badge { display: inline-block; margin: 14px 0 0; padding: 3px 12px; border-radius: 999px; background: var(--tint); color: var(--tint-text); font-size: 13px; font-weight: 700; }
+.soon-date { margin: 10px 0 6px; font-size: clamp(24px, 2.6vw, 30px); line-height: 1.25; letter-spacing: -0.02em; color: var(--header-text); word-break: keep-all; }
+.soon-from { margin: 0; color: var(--header-text); font-size: 16px; word-break: keep-all; }
+.soon-count { margin: 20px 0 18px; padding: 16px; border-radius: 14px; background: var(--main-color); display: flex; align-items: baseline; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.soon-count strong { font-size: 40px; line-height: 1; font-weight: 800; color: #6a4c1c; font-variant-numeric: tabular-nums; }
+.soon-count span { font-size: 16px; color: var(--tint-text); }
+.soon-desc { margin: 0 0 10px; font-size: 15px; color: var(--text-gray); line-height: 1.6; word-break: keep-all; }
+.soon-note { margin: 0; font-size: 13px; color: var(--text-gray); word-break: keep-all; }
+.soon-preview { margin: 14px 0 0; font-size: 13px; color: var(--tint-text); }
+.soon-foot { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 22px; padding: 18px max(5vw, 16px) 28px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text-gray); }
+.soon-links { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; }
+.soon-foot a { color: var(--text-gray); }
+.soon-foot a:hover { color: var(--header-text); }
+.soon-foot a:focus-visible, .soon-preview a:focus-visible, #soon-lang:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.soon-lang-wrap { display: inline-flex; align-items: center; gap: 8px; }
+#soon-lang { font: inherit; font-size: 16px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--header-text); }
+.soon-copy { margin: 0; }
+@media (max-width: 900px) {
+  .soon-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "panel" "collage"; grid-template-rows: auto; padding-top: 28px; row-gap: 22px; }
+  .soon-panel { padding: 26px 20px; max-width: 460px; width: 100%; justify-self: center; }
+  .soon-logo, .soon-word { display: none; }
+  .soon-badge { margin-top: 0; }
+  .soon-collage { height: 300px; margin-top: 0; }
+  .soon-card { width: 176px; }
+  .soon-photo { height: 108px; }
+  .soon-card-2 { left: calc(50% - 178px); top: 40px; }
+  .soon-card-3 { left: calc(50% + 6px); top: 48px; }
+  .soon-ex, .soon-card-3 .soon-card-body { font-size: 12px; }
+  .soon-chip-1 { left: calc(50% - 170px); top: 6px; }
+  .soon-chip-2 { left: calc(50% + 92px); top: 236px; }
+}
+@media (max-width: 380px) {
+  .soon-card { width: 160px; }
+  .soon-card-2 { left: calc(50% - 160px); }
+}
