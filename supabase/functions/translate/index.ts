@@ -41,6 +41,15 @@ const PREFIX = /^(#{2,3}[ \t]+|>[ \t]?|-[ \t]+|\d{1,3}\.[ \t]+)/;
 
 type Piece = { keep: string } | { prefix: string; text: string };
 
+// 103일차: 100일차 꾸미기 기호({{red|글자}}, 줄 앞 {{center}})는 DeepL 에 보내기 전에 뺀다.
+// 그대로 보내면 기호 경계에서 띄어쓰기가 사라지거나 기호가 깨진다. 화면 markdown.js 의 mdStripFx 와 같은 규칙.
+function stripFx(text: string) {
+  return text
+    .replace(/^(#{2,3}[ \t]+)?\{\{[^{}|\n]{1,20}\}\}[ \t]?/gm, '$1')
+    .replace(/\{\{[^{}|\n]{1,40}\|/g, '')
+    .replace(/\}\}/g, '');
+}
+
 function split(content: string): Piece[] {
   return content.replace(/\r\n?/g, '\n').split('\n').map((line): Piece => {
     if (line.trim() === '' || PHOTO.test(line) || HR.test(line)) return { keep: line };
@@ -121,7 +130,10 @@ Deno.serve(async (req) => {
   const { data: post } = await asUser.from('posts').select('id, title, content').eq('id', postId).maybeSingle();
   if (!post) return reply({ error: 'not_found' }, 404);
 
-  const hash = await sha256(post.title + '\n' + post.content);
+  // 103일차: 꾸미기 기호를 뺀 본문으로 번역한다. 기호가 없는 글은 예전과 같은 값이라 저장된 번역을 그대로 쓰고,
+  // 기호가 있는 글만 한 번 새로 번역된다.
+  const source = stripFx(post.content);
+  const hash = await sha256(post.title + '\n' + source);
   const { data: cached } = await admin
     .from('post_translations')
     .select('source_hash, title, content, detected')
@@ -153,7 +165,7 @@ Deno.serve(async (req) => {
   if (userCount >= DAILY_LIMIT || userChars >= USER_DAILY_CHARS) return reply({ error: 'too_many' }, 429);
 
   // 번역할 조각 만들기(제목 + 본문 줄들), 길면 앞부분까지만
-  const pieces = split(post.content);
+  const pieces = split(source);
   const texts: string[] = [post.title];
   let chars = post.title.length;
   const idx: number[] = [];

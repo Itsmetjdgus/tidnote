@@ -2415,6 +2415,9 @@ a.notif-link { cursor: pointer; }
 .side-person { display: flex; align-items: center; gap: 8px; }
 .side-person-card { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 8px; color: var(--header-text); text-decoration: none; }
 .side-person-card:hover { background: var(--main-color); }
+/* 103일차: 마우스를 올린 베이지 바탕에서도 회색 글자 대비 4.5 이상(4.36 → 4.99) */
+.side-person-card:hover .side-person-reason,
+.side-person-card:hover .welcome-person-bio { color: #5f646c; }
 .side-person-info { display: flex; flex-direction: column; min-width: 0; }
 .side-person-name, .side-person-reason { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .side-person-reason { font-size: 13px; color: var(--text-gray); }
