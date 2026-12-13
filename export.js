@@ -91,6 +91,11 @@
 
   // 읽기용 파일에는 서식 기호를 빼고 글자만(원본 그대로는 .json 에 들어 있다)
   function plainBody(text, postId) {
+    // 102일차: 100일차 꾸미기 기호({{red|글자}}, 줄 앞 {{center}})도 뺀다(markdown.js 의 mdStripFx 와 같은 규칙)
+    text = String(text)
+      .replace(/^(#{2,3}[ \t]+)?\{\{[^{}|\n]{1,20}\}\}[ \t]?/gm, '$1')
+      .replace(/\{\{[^{}|\n]{1,40}\|/g, '')
+      .replace(/\}\}/g, '');
     return String(text).replace(/\r\n?/g, '\n').split('\n').map(function (line) {
       const photo = /^\[(?:사진|photo)(\d{1,2})\][ \t]*$/i.exec(line);
       if (photo) return '[' + t('photo.n', { n: Number(photo[1]) }) + ': photos/' + postId + '-' + photo[1] + '.jpg]';

@@ -97,6 +97,17 @@ function setupEditor(textarea, getImages) {
   fxRow.setAttribute('role', 'group');
   const bar = document.createElement('div');
   bar.className = 'editor-bar';
+  // 102일차: 글을 내려도 도구 줄이 위쪽 고정 헤더 뒤에 숨지 않게, 헤더 높이만큼 아래에 붙인다
+  const pageHeader = document.querySelector('header');
+  if (pageHeader && !document.documentElement.dataset.stickyTop) {
+    document.documentElement.dataset.stickyTop = '1';
+    const setStickyTop = function () {
+      document.documentElement.style.setProperty('--sticky-top', pageHeader.offsetHeight + 'px');
+    };
+    setStickyTop();
+    if (window.ResizeObserver) new ResizeObserver(setStickyTop).observe(pageHeader);
+    else window.addEventListener('resize', setStickyTop);
+  }
   bar.append(toolbar, fxRow);
 
   wrap.append(tabs, bar, linkRow, area, preview, help, status);
@@ -201,10 +212,21 @@ function setupEditor(textarea, getImages) {
   }
   // 글자 조각에 꾸미기 기호를 씌운다. 꾸미기는 글자 조각에만 씌워서 기호가 겹치지(중첩) 않게 한다
   // 띄어쓰기도 함께 감싼다(형광펜이 단어 사이에서 끊기지 않게). 줄바꿈은 줄마다 따로
+  // 102일차: 긴 문단 전체를 꾸며도 글 화면에서 기호가 보이지 않게, 한 조각을 1000자 이하로 나눈다(읽는 쪽 한도 2000자)
+  const FX_CHUNK = 1000;
   function wrapFx(text, fx) {
     if (!fx || fx.length === 0) return text;
+    const open = '{{' + fx.join(' ') + '|';
     return text.split('\n').map(function (piece) {
-      return piece === '' ? piece : '{{' + fx.join(' ') + '|' + piece + '}}';
+      let out = '';
+      while (piece.length > FX_CHUNK) {
+        let cut = FX_CHUNK;
+        const code = piece.charCodeAt(cut - 1);
+        if (code >= 0xd800 && code <= 0xdbff) cut -= 1; // 이모지 같은 두 칸짜리 글자를 반으로 자르지 않는다
+        out += open + piece.slice(0, cut) + '}}';
+        piece = piece.slice(cut);
+      }
+      return out + (piece === '' ? '' : open + piece + '}}');
     }).join('\n');
   }
 
