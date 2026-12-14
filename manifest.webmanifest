@@ -1,7 +1,7 @@
 {
   "name": "Tidnote",
   "short_name": "Tidnote",
-  "description": "A blog for your day and your interests.",
+  "description": "Where the days you let slip by become stories.",
   "lang": "ko",
   "start_url": "./index.html",
   "scope": "./",

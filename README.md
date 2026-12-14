@@ -4,7 +4,7 @@ A blog for everyday life and interests. Write posts with photos, pick a category
 
 Status: in development (closed beta planned for 2027-01-01).
 
-- Live: https://itsmetjdgus.github.io/tidnote/
+- Live: https://tidnote.com/
 - Languages: Korean, English
 
 ## Features
