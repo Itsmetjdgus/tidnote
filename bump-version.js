@@ -19,7 +19,7 @@ if (!Number.isInteger(next) || next <= 0) {
 }
 
 // 같은 폴더의 파일(주소에 :// 가 없는 것)만 바꾼다. supabase-js(CDN)는 건드리지 않는다
-const LOCAL = /((?:src|href)=")((?:\/tidnote\/)?[A-Za-z0-9_-]+\.(?:js|css))(?:\?v=\d+)?(")/g;
+const LOCAL = /((?:src|href)=")((?:\/tidnote\/|\/)?[A-Za-z0-9_-]+\.(?:js|css))(?:\?v=\d+)?(")/g; // 105: tidnote.com 404 페이지의 /파일 도 포함
 let pages = 0;
 let refs = 0;
 fs.readdirSync('.').filter(function (f) { return f.endsWith('.html'); }).forEach(function (file) {

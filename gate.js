@@ -12,5 +12,5 @@
   var open = { 'soon.html': 1, 'terms.html': 1, 'privacy.html': 1, 'policy.html': 1 };
   if (open[page]) return;
   document.documentElement.style.display = 'none';
-  window.location.replace('soon.html');
+  window.location.replace('/soon.html'); // 절대 주소: 404 페이지처럼 깊은 주소에서도 안내 페이지로(tidnote.com 기준)
 })();
